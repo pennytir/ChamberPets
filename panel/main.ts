@@ -265,11 +265,11 @@ host.onReady((ctx) => {
   });
   mountText(slot(), { text: "A mate is a person. A pet is an animal. They, never it." });
   go("face");
-  mountText(slot(), { text: "Mates use DiceBear Python. Animals use animatar-cli. Generated once, cached with its license." });
+  mountText(slot(), { text: "Mates use the DiceBear HTTP API. Animals use animatar-cli. Generated once, cached with its license." });
   const styleField = mountTextField(slot(), {
     label: "Face style",
     value: avatarStyle,
-    helper: "Mate: lorelei, personas, jonna. Animal: cats, dogs, bears.",
+    helper: "Mate: lorelei, personas, notionists, open-peeps. Animal: cats, dogs, bears.",
     onChange: (value) => {
       avatarStyle = value;
       styleField.update({ value: avatarStyle });
