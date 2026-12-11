@@ -2,6 +2,75 @@
 
 export const DOC_ORIGIN = "https://docs.openchamber.dev";
 
+// Every English docs page, scraped from the site nav on 2026-12-11.
+export const DOC_PAGES = [
+  "/",
+  "/agent-control-tool/",
+  "/agent-pages/",
+  "/auto-model-routing/",
+  "/chat-input/",
+  "/chats/",
+  "/classification-providers/",
+  "/connect-devices/",
+  "/context/",
+  "/desktop-browser/",
+  "/desktop-tunnels/",
+  "/environment/",
+  "/extensions/",
+  "/git/",
+  "/git-identities/",
+  "/github/",
+  "/install/",
+  "/integrations/",
+  "/issues-and-prs/",
+  "/leads/",
+  "/magic-prompts/",
+  "/mcp/",
+  "/mobile/",
+  "/move-session-to-machine/",
+  "/multi-run/",
+  "/notes-todos-plans/",
+  "/notifications/",
+  "/opencode-server/",
+  "/permissions/",
+  "/preview/",
+  "/private-relay/",
+  "/project-actions/",
+  "/project-icons/",
+  "/projects/",
+  "/projects-on-machines/",
+  "/providers/",
+  "/quickstart/",
+  "/remote-instances/",
+  "/repository-config/",
+  "/reverse-proxy/",
+  "/scheduled-tasks/",
+  "/sdk/",
+  "/sdk/example/",
+  "/sdk/host/",
+  "/sdk/model-provider/",
+  "/sdk/ui/",
+  "/security/",
+  "/session-goals/",
+  "/sessions-in-work/",
+  "/sidebar/",
+  "/skills/",
+  "/skills-catalog/",
+  "/ssh-hosts-proxying/",
+  "/themes/",
+  "/troubleshooting/",
+  "/troubleshooting/opencode-connection/",
+  "/troubleshooting/remote-access/",
+  "/troubleshooting/worktrees-git/",
+  "/tunnels/",
+  "/updates/",
+  "/usage/",
+  "/voice/",
+  "/walkthrough/",
+  "/workflows/",
+  "/worktrees/",
+];
+
 const PAGES = [
   ["workflow", "/workflows/"],
   ["repository", "/repository-config/"],
@@ -35,15 +104,25 @@ const PAGES = [
 
 export const mentionsHost = (text) => /\b(openchamber|harness|agents?)\b/i.test(String(text));
 
+const slugHit = (text) => {
+  const lower = String(text).toLowerCase();
+  const hits = DOC_PAGES
+    .filter((page) => page !== "/")
+    .map((page) => ({ page, parts: page.replace(/\//g, " ").trim().split(" ").pop().split("-") }))
+    .filter(({ parts }) => parts.every((part) => lower.includes(part)))
+    .sort((left, right) => right.parts.length - left.parts.length || right.page.length - left.page.length);
+  return hits[0]?.page ?? "/";
+};
+
 export const docPathFor = (text) => {
   const lower = String(text).toLowerCase();
-  return PAGES.find(([word]) => lower.includes(word))?.[1] ?? "/";
+  return PAGES.find(([word]) => lower.includes(word))?.[1] ?? slugHit(text);
 };
 
 export const shouldCheckDocs = (text) => mentionsHost(text) || docPathFor(text) !== "/";
 
 export const docUrl = (path) => {
-  if (path !== "/" && !PAGES.some(([, page]) => page === path)) throw new Error("doc path is not allowlisted");
+  if (!DOC_PAGES.includes(path)) throw new Error("doc path is not allowlisted");
   return `${DOC_ORIGIN}${path}`;
 };
 

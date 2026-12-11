@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { docUrl, localReply, readGuide, shouldCheckDocs } from "../src/guide.mjs";
+import { DOC_PAGES, docPathFor, docUrl, localReply, readGuide, shouldCheckDocs } from "../src/guide.mjs";
 
 test("a host mention checks docs before a reply", async () => {
   const calls = [];
@@ -49,6 +49,17 @@ test("mcp still comes from the mcp page", async () => {
 test("a plain hello does not fetch docs", async () => {
   assert.equal(shouldCheckDocs("hello"), false);
   assert.equal(await readGuide("hello", async () => { throw new Error("fetched"); }), null);
+});
+
+test("every docs page is allowlisted and routable", () => {
+  assert.ok(DOC_PAGES.length >= 62);
+  for (const page of ["/scheduled-tasks/", "/worktrees/", "/sdk/host/", "/remote-instances/", "/leads/"]) {
+    assert.ok(DOC_PAGES.includes(page), page);
+    assert.equal(docUrl(page), `https://docs.openchamber.dev${page}`);
+  }
+  assert.equal(docPathFor("how do scheduled tasks work"), "/scheduled-tasks/");
+  assert.equal(docPathFor("run agents on remote instances"), "/remote-instances/");
+  assert.equal(docPathFor("plain hello"), "/");
 });
 
 test("only the docs origin is allowlisted", () => {
