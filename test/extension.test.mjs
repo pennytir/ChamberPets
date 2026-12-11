@@ -81,6 +81,41 @@ test("speak hands bounded text to the speaker and refuses long text", async () =
   await once(server, "close");
 });
 
+test("the service starts the floater once and stops it", async () => {
+  const { EventEmitter } = await import("node:events");
+  const { fileURLToPath } = await import("node:url");
+  const launches = [];
+  let child = null;
+  const server = startHealthService({
+    port: 0,
+    token: "floater-token",
+    petBinary: process.execPath,
+    spawnImpl: (bin, args) => {
+      launches.push([bin, ...args]);
+      child = new EventEmitter();
+      child.killed = false;
+      child.kill = () => { child.killed = true; };
+      return child;
+    },
+  });
+  await once(server, "listening");
+  const port = server.address().port;
+  const headers = { authorization: "Bearer floater-token", "content-type": "application/json" };
+  const facePath = fileURLToPath(new URL("../LICENSE", import.meta.url));
+  const first = await fetch(`http://127.0.0.1:${port}/floater/start`, { method: "POST", headers, body: JSON.stringify({ facePath, title: "Pet", size: 999 }) });
+  assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { started: true, running: true });
+  assert.equal(launches[0][2], "72");
+  const again = await fetch(`http://127.0.0.1:${port}/floater/start`, { method: "POST", headers, body: JSON.stringify({ facePath }) });
+  assert.deepEqual(await again.json(), { started: false, running: true });
+  assert.equal(launches.length, 1);
+  const stop = await fetch(`http://127.0.0.1:${port}/floater/stop`, { method: "POST", headers });
+  assert.equal(stop.status, 200);
+  assert.equal(child.killed, true);
+  server.close();
+  await once(server, "close");
+});
+
 test("the host entry answers /health", async () => {
   const port = await freePort();
   const token = "entry-token";

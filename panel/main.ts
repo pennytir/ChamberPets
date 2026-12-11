@@ -6,6 +6,7 @@ import { contextLine, contextNotice } from "../src/context.mjs";
 import { MCP_MARKETS, SKILLS_SH_URL, docUrl, docPathFor, localReply, mcpSearchLine, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
 import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
+import { avatarKey, buildPetFile, parsePetFile } from "../src/petfile.mjs";
 import { otherProject, projectsLine, switchLine } from "../src/projects.mjs";
 import { reminderContext } from "../src/reminders.mjs";
 
@@ -22,6 +23,10 @@ let draftedGoal = "";
 let goalNote: { update: (props: { text: string }) => void } | null = null;
 let knownProjects: Array<{ id: string; name: string; directory: string }> = [];
 let draftedNote = "";
+let avatarStyle = "lorelei";
+let avatarSeed = "penelope";
+let avatarPath = "";
+let importText = "";
 let noteText = "";
 
 const refreshGoal = async (): Promise<void> => {
@@ -152,6 +157,118 @@ host.onReady((ctx) => {
     },
   });
   mountText(slot(), { text: "A mate is a person. A pet is an animal. They, never it." });
+  mountText(slot(), { text: "Face: mates use DiceBear Python. Animals use animatar-cli. Generated once, then cached with its license." });
+  const styleField = mountTextField(slot(), {
+    label: "Face style",
+    value: avatarStyle,
+    helper: "Mate: lorelei, personas, jonna. Animal: cats, dogs, bears.",
+    onChange: (value) => {
+      avatarStyle = value;
+      styleField.update({ value: avatarStyle });
+    },
+  });
+  const seedField = mountTextField(slot(), {
+    label: "Face seed",
+    value: avatarSeed,
+    onChange: (value) => {
+      avatarSeed = value;
+      seedField.update({ value: avatarSeed });
+    },
+  });
+  mountButton(slot(), {
+    label: "Generate face",
+    onClick: () => {
+      void (async () => {
+        const result = await host.serviceRequest({
+          method: "POST",
+          path: "/avatar",
+          body: JSON.stringify({ kind, style: avatarStyle.trim(), seed: avatarSeed.trim() }),
+        });
+        const body = JSON.parse(result.body) as { path?: string; meta?: unknown; error?: string };
+        if (result.status !== 200 || !body.path) throw new Error(body.error ?? `HTTP ${result.status}`);
+        avatarPath = body.path;
+        if (body.meta) await host.storage.set(avatarKey, body.meta);
+        detail.update({ text: `Face cached: ${body.path}` });
+      })().catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Show floater",
+    variant: "outline",
+    onClick: () => {
+      if (!avatarPath) {
+        detail.update({ text: "Generate a face first." });
+        return;
+      }
+      void host.serviceRequest({
+        method: "POST",
+        path: "/floater/start",
+        body: JSON.stringify({ facePath: avatarPath, title: name || "Pet", size: 72 }),
+      }).then((result) => detail.update({ text: `Floater HTTP ${result.status}` }))
+        .catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Hide floater",
+    variant: "ghost",
+    onClick: () => {
+      void host.serviceRequest({ method: "POST", path: "/floater/stop" })
+        .then(() => detail.update({ text: "Floater hidden." }))
+        .catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Export pet JSON",
+    variant: "ghost",
+    onClick: () => {
+      void (async () => {
+        const found = await host.serviceRequest({ method: "GET", path: "/avatar/current" });
+        const current = (JSON.parse(found.body) as { current?: { meta: Record<string, unknown>; dataBase64: string } }).current;
+        if (!current) {
+          detail.update({ text: "No face yet. Generate one, then export." });
+          return;
+        }
+        const text = buildPetFile({ persona: readFields(), avatar: { ...current.meta, dataBase64: current.dataBase64 } });
+        await host.writeClipboard(text);
+        detail.update({ text: "Pet JSON copied. Face and license inside." });
+      })().catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
+  const importField = mountTextField(slot(), {
+    label: "Import pet JSON",
+    value: importText,
+    multiline: true,
+    rows: 3,
+    onChange: (value) => {
+      importText = value;
+      importField.update({ value: importText });
+    },
+  });
+  mountButton(slot(), {
+    label: "Import pet",
+    variant: "outline",
+    onClick: () => {
+      void (async () => {
+        const parsed = parsePetFile(importText);
+        if (!parsed) {
+          detail.update({ text: "That is not a ChamberPets pet file." });
+          return;
+        }
+        await host.storage.set(personaKey, parsed.persona);
+        await host.storage.set(avatarKey, { kind: parsed.avatar.kind, style: parsed.avatar.style, seed: parsed.avatar.seed, license: parsed.avatar.license });
+        const result = await host.serviceRequest({
+          method: "POST",
+          path: "/avatar/import",
+          body: JSON.stringify(parsed.avatar),
+        });
+        const body = JSON.parse(result.body) as { path?: string; error?: string };
+        if (result.status !== 200 || !body.path) throw new Error(body.error ?? `HTTP ${result.status}`);
+        avatarPath = body.path;
+        fill(parsed.persona);
+        detail.update({ text: "Pet imported." });
+      })().catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
 
   const nameField = mountTextField(slot(), {
     label: "Name",
