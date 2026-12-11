@@ -3129,14 +3129,50 @@ ${card.traits.join("\n")}`;
     mounted = true;
     const header = document.createElement("div");
     header.className = "cp-header";
+    const avatar = document.createElement("div");
+    avatar.className = "cp-avatar";
+    avatar.textContent = "P";
+    const headerText = document.createElement("div");
     const heading = document.createElement("div");
     heading.className = "cp-title";
     heading.textContent = "ChamberPets";
     const subheading = document.createElement("div");
     subheading.className = "cp-muted";
     subheading.textContent = "They edit here. The service keeps files, the clock, and the floater.";
-    header.append(heading, subheading);
+    headerText.append(heading, subheading);
+    header.append(avatar, headerText);
     root.append(header);
+    const safeSvg = (svgText) => {
+      const parsed = new DOMParser().parseFromString(svgText, "image/svg+xml");
+      const svg = parsed.documentElement;
+      if (svg.tagName.toLowerCase() !== "svg" || parsed.querySelector("parsererror")) return null;
+      for (const node of svg.querySelectorAll("script, foreignObject")) node.remove();
+      for (const node of [svg, ...svg.querySelectorAll("*")]) {
+        for (const attr of [...node.attributes]) {
+          if (/^on/i.test(attr.name) || /javascript:/i.test(attr.value)) node.removeAttribute(attr.name);
+        }
+      }
+      return document.importNode(svg, true);
+    };
+    async function paintAvatar() {
+      try {
+        const found = await host.serviceRequest({ method: "GET", path: "/avatar/current" });
+        const current = JSON.parse(found.body).current;
+        if (!current) {
+          avatar.textContent = (name.trim().charAt(0) || "P").toUpperCase();
+          return;
+        }
+        const bytes = Uint8Array.from(atob(current.dataBase64), (char) => char.charCodeAt(0));
+        const svg = safeSvg(new TextDecoder().decode(bytes));
+        if (!svg) {
+          avatar.textContent = (name.trim().charAt(0) || "P").toUpperCase();
+          return;
+        }
+        avatar.replaceChildren(svg);
+      } catch {
+        avatar.textContent = (name.trim().charAt(0) || "P").toUpperCase();
+      }
+    }
     const topCard = document.createElement("div");
     topCard.className = "cp-card";
     root.append(topCard);
@@ -3291,6 +3327,7 @@ ${card.traits.join("\n")}`;
           avatarPath = body.path;
           if (body.meta) await host.storage.set(avatarKey, body.meta);
           detail.update({ text: `Face cached: ${body.path}` });
+          await paintAvatar();
         })().catch((error) => detail.update({ text: errorText2(error) }));
       }
     });
@@ -3366,6 +3403,7 @@ ${card.traits.join("\n")}`;
           avatarPath = body.path;
           fill(parsed.persona);
           detail.update({ text: "Pet imported." });
+          await paintAvatar();
         })().catch((error) => detail.update({ text: errorText2(error) }));
       }
     });
@@ -3767,8 +3805,12 @@ ${drafted.text}`,
       }
     });
     void check();
+    void paintAvatar();
     void host.storage.get(personaKey).then((stored) => {
-      if (stored && typeof stored === "object") fill(templateCard(stored));
+      if (stored && typeof stored === "object") {
+        fill(templateCard(stored));
+        void paintAvatar();
+      }
     }).catch(() => void 0);
   });
 })();
