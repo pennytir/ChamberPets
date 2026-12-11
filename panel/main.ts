@@ -11,6 +11,7 @@ const root = document.querySelector("#root");
 if (!(root instanceof HTMLElement)) throw new Error("missing root");
 
 let mounted = false;
+let projectDirectory: string | null = null;
 let kind = "pet";
 let name = "";
 let summary = "";
@@ -30,6 +31,7 @@ const errorText = (error: unknown): string => (
 
 host.onReady((ctx) => {
   applyHostReady(ctx, document.documentElement);
+  projectDirectory = ctx.directory;
   if (mounted) return;
   mounted = true;
 
@@ -229,6 +231,16 @@ host.onReady((ctx) => {
     try {
       let excerpt = "";
       let url = "";
+      let hits = "";
+      if (projectDirectory) {
+        const found = await host.serviceRequest({
+          method: "GET",
+          path: "/knowledge/search",
+          query: { q: text.slice(0, 200) },
+        });
+        const parsed = JSON.parse(found.body) as { hits?: Array<{ source: string; text: string }> };
+        hits = (parsed.hits ?? []).map((hit) => `${hit.source}: ${hit.text}`).join("\n").slice(0, 4000);
+      }
       if (shouldCheckDocs(text)) {
         const result = await host.serviceRequest({ method: "GET", path: "/guide", query: { q: text.slice(0, 500) } });
         const body = JSON.parse(result.body) as { guide?: { excerpt?: string; url?: string } };
@@ -238,7 +250,7 @@ host.onReady((ctx) => {
       }
       const drafted = await host.generate({
         system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting. Voice stays off.",
-        prompt: excerpt ? `Docs ${url}\n${excerpt}\n\nQuestion: ${text}` : text,
+        prompt: `${hits ? `Project knowledge:\n${hits}\n` : ""}${excerpt ? `Docs ${url}\n${excerpt}\n` : ""}Question: ${text}`,
         maxOutputTokens: 400,
       });
       replyText = drafted.text;
@@ -279,6 +291,22 @@ host.onReady((ctx) => {
           mode: "replace",
         });
       })().catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Refresh knowledge",
+    variant: "outline",
+    onClick: () => {
+      if (!projectDirectory) {
+        detail.update({ text: "No project is open." });
+        return;
+      }
+      void host.serviceRequest({
+        method: "POST",
+        path: "/knowledge/refresh",
+        body: JSON.stringify({ directory: projectDirectory }),
+      }).then((result) => detail.update({ text: `Knowledge ${result.status}` }))
+        .catch((error: unknown) => detail.update({ text: errorText(error) }));
     },
   });
   mountButton(slot(), {

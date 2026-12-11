@@ -2648,6 +2648,8 @@ ${GUEST_UI_LOOK_CSS}`;
     ["context", "/context/"],
     ["in work", "/sessions-in-work/"],
     ["chats", "/chats/"],
+    ["knowledge", "/notes-todos-plans/"],
+    ["git", "/git/"],
     ["mcp", "/mcp/"],
     ["catalog", "/skills-catalog/"],
     ["skill", "/skills/"],
@@ -2757,6 +2759,7 @@ ${card.traits.join("\n")}`;
   var root = document.querySelector("#root");
   if (!(root instanceof HTMLElement)) throw new Error("missing root");
   var mounted = false;
+  var projectDirectory = null;
   var kind = "pet";
   var name = "";
   var summary = "";
@@ -2771,6 +2774,7 @@ ${card.traits.join("\n")}`;
   var errorText2 = (error) => error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error);
   host.onReady((ctx) => {
     applyHostReady(ctx, document.documentElement);
+    projectDirectory = ctx.directory;
     if (mounted) return;
     mounted = true;
     const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
@@ -2973,6 +2977,16 @@ ${card.traits.join("\n")}`;
       try {
         let excerpt = "";
         let url = "";
+        let hits = "";
+        if (projectDirectory) {
+          const found = await host.serviceRequest({
+            method: "GET",
+            path: "/knowledge/search",
+            query: { q: text.slice(0, 200) }
+          });
+          const parsed = JSON.parse(found.body);
+          hits = (parsed.hits ?? []).map((hit) => `${hit.source}: ${hit.text}`).join("\n").slice(0, 4e3);
+        }
         if (shouldCheckDocs(text)) {
           const result = await host.serviceRequest({ method: "GET", path: "/guide", query: { q: text.slice(0, 500) } });
           const body = JSON.parse(result.body);
@@ -2982,10 +2996,11 @@ ${card.traits.join("\n")}`;
         }
         const drafted = await host.generate({
           system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting. Voice stays off.",
-          prompt: excerpt ? `Docs ${url}
+          prompt: `${hits ? `Project knowledge:
+${hits}
+` : ""}${excerpt ? `Docs ${url}
 ${excerpt}
-
-Question: ${text}` : text,
+` : ""}Question: ${text}`,
           maxOutputTokens: 400
         });
         replyText = drafted.text;
@@ -3025,6 +3040,21 @@ ${drafted.text}`,
             mode: "replace"
           });
         })().catch((error) => detail.update({ text: errorText2(error) }));
+      }
+    });
+    mountButton(slot(), {
+      label: "Refresh knowledge",
+      variant: "outline",
+      onClick: () => {
+        if (!projectDirectory) {
+          detail.update({ text: "No project is open." });
+          return;
+        }
+        void host.serviceRequest({
+          method: "POST",
+          path: "/knowledge/refresh",
+          body: JSON.stringify({ directory: projectDirectory })
+        }).then((result) => detail.update({ text: `Knowledge ${result.status}` })).catch((error) => detail.update({ text: errorText2(error) }));
       }
     });
     mountButton(slot(), {

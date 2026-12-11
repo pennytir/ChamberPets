@@ -11,6 +11,8 @@ const PAGES = [
   ["context", "/context/"],
   ["in work", "/sessions-in-work/"],
   ["chats", "/chats/"],
+  ["knowledge", "/notes-todos-plans/"],
+  ["git", "/git/"],
   ["mcp", "/mcp/"],
   ["catalog", "/skills-catalog/"],
   ["skill", "/skills/"],

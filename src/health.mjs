@@ -3,10 +3,21 @@
 import http from "node:http";
 
 import { readGuide } from "./guide.mjs";
+import { readIndex, refreshIndex, searchChunks } from "./knowledge.mjs";
 
 export const HEALTH_PATH = "/health";
 
-export const startHealthService = ({ port, token }) => {
+const readBody = (req) => new Promise((resolve, reject) => {
+  let body = "";
+  req.on("data", (chunk) => {
+    body += chunk;
+    if (body.length > 4000) reject(new Error("body too large"));
+  });
+  req.on("end", () => resolve(body));
+  req.on("error", reject);
+});
+
+export const startHealthService = ({ port, token, dataDir = "" }) => {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new Error("port must be an integer from 0 to 65535");
   }
@@ -25,6 +36,18 @@ export const startHealthService = ({ port, token }) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     if (req.method === "GET" && url.pathname === HEALTH_PATH) {
       send(200, { ok: true });
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/knowledge/search") {
+      readIndex(dataDir).then((index) => {
+        send(200, { hits: searchChunks(index?.chunks ?? [], url.searchParams.get("q") ?? "") });
+      }).catch(() => send(500, { error: "index-unreadable" }));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/knowledge/refresh") {
+      readBody(req).then((raw) => refreshIndex(JSON.parse(raw || "{}").directory, dataDir)).then((index) => {
+        send(200, { updated: index.updated, chunks: index.chunks.length });
+      }).catch(() => send(400, { error: "refresh-failed" }));
       return;
     }
     if (req.method === "GET" && url.pathname === "/guide") {

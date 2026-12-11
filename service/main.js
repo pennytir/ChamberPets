@@ -9,7 +9,7 @@ if (!Number.isInteger(port) || port < 1 || token.length < 1) {
   process.exit(1);
 }
 
-const server = startHealthService({ port, token });
+const server = startHealthService({ port, token, dataDir: process.env.OPENCHAMBER_SERVICE_DATA_DIR ?? "" });
 server.on("error", () => {
   process.exit(1);
 });
