@@ -7,6 +7,7 @@ import { docUrl, docPathFor, localReply, shouldCheckDocs } from "../src/guide.mj
 import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 import { otherProject, projectsLine, switchLine } from "../src/projects.mjs";
+import { reminderContext } from "../src/reminders.mjs";
 
 const host = connectHost();
 const root = document.querySelector("#root");
@@ -383,7 +384,7 @@ host.onReady((ctx) => {
       }
       const drafted = await host.generate({
         system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting.",
-        prompt: `${hits ? `Project knowledge:\n${hits}\n` : ""}${excerpt ? `Docs ${url}\n${excerpt}\n` : ""}Question: ${text}`,
+        prompt: `${hits ? `Project knowledge:\n${hits}\n` : ""}${reminderContext(text) ? `Reminder ideas you can offer:\n${reminderContext(text)}\n` : ""}${excerpt ? `Docs ${url}\n${excerpt}\n` : ""}Question: ${text}`,
         maxOutputTokens: 400,
       });
       replyText = drafted.text;
