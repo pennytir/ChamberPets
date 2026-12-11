@@ -2623,6 +2623,40 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
+  // src/guide.mjs
+  var DOC_ORIGIN = "https://docs.openchamber.dev";
+  var PAGES = [
+    ["mcp", "/mcp/"],
+    ["catalog", "/skills-catalog/"],
+    ["skill", "/skills/"],
+    ["classification", "/classification-providers/"],
+    ["provider", "/providers/"],
+    ["integration", "/integrations/"],
+    ["theme", "/themes/"],
+    ["notification", "/notifications/"],
+    ["voice", "/voice/"],
+    ["icon", "/project-icons/"],
+    ["usage", "/usage/"],
+    ["quota", "/usage/"],
+    ["chat", "/chat-input/"]
+  ];
+  var mentionsHost = (text) => /\b(openchamber|harness|agents?)\b/i.test(String(text));
+  var docPathFor = (text) => {
+    const lower = String(text).toLowerCase();
+    return PAGES.find(([word]) => lower.includes(word))?.[1] ?? "/";
+  };
+  var shouldCheckDocs = (text) => mentionsHost(text) || docPathFor(text) !== "/";
+  var docUrl = (path) => {
+    if (path !== "/" && !PAGES.some(([, page]) => page === path)) throw new Error("doc path is not allowlisted");
+    return `${DOC_ORIGIN}${path}`;
+  };
+  var localReply = (text, random = Math.random) => {
+    const line = String(text).trim();
+    if (/\bcoin\b/i.test(line)) return random() < 0.5 ? "Heads." : "Tails.";
+    if (/\bjoke\b/i.test(line)) return "Jokes are not shipped.";
+    return null;
+  };
+
   // src/persona.mjs
   var FORBIDDEN = /\b(shame|streak|sick|sickness|death|die|died|dead|kill)\b/i;
   var WATER = /* @__PURE__ */ new Set([1, 2, 3]);
@@ -2868,6 +2902,79 @@ ${card.traits.join("\n")}`;
       fill(next);
       await host.storage.set(personaKey, next);
       showCard(`template: ${next.summary}`);
+    }
+    let question = "";
+    let replyText = "";
+    const askField = mountTextField(slot(), {
+      label: "Ask them",
+      value: question,
+      multiline: true,
+      rows: 3,
+      helper: "OpenChamber, harness, and agent questions read the docs first.",
+      onChange: (value) => {
+        question = value;
+        askField.update({ value: question });
+      }
+    });
+    const reply = mountText(slot(), { text: "" });
+    const askBtn = mountButton(slot(), { label: "Ask", onClick: () => {
+      void ask();
+    } });
+    const openBtn = mountButton(slot(), {
+      label: "Open the doc",
+      variant: "outline",
+      disabled: true,
+      onClick: () => {
+        void host.openUrl(docUrl(docPathFor(question)));
+      }
+    });
+    const chatBtn = mountButton(slot(), {
+      label: "Put the step in chat",
+      variant: "ghost",
+      disabled: true,
+      onClick: () => {
+        void host.compose({ text: replyText, mode: "replace" });
+      }
+    });
+    async function ask() {
+      const text = question.trim();
+      if (!text) return;
+      const local = localReply(text);
+      if (local) {
+        replyText = local;
+        reply.update({ text: local });
+        openBtn.update({ disabled: true });
+        chatBtn.update({ disabled: false });
+        return;
+      }
+      askBtn.update({ loading: true });
+      try {
+        let excerpt = "";
+        let url = "";
+        if (shouldCheckDocs(text)) {
+          const result = await host.serviceRequest({ method: "GET", path: "/guide", query: { q: text.slice(0, 500) } });
+          const body = JSON.parse(result.body);
+          excerpt = body.guide?.excerpt ?? "";
+          url = body.guide?.url ?? "";
+          if (!excerpt) throw new Error("docs did not answer");
+        }
+        const drafted = await host.generate({
+          system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting. Voice stays off.",
+          prompt: excerpt ? `Docs ${url}
+${excerpt}
+
+Question: ${text}` : text,
+          maxOutputTokens: 400
+        });
+        replyText = drafted.text;
+        reply.update({ text: drafted.text });
+        openBtn.update({ disabled: !url });
+        chatBtn.update({ disabled: false });
+      } catch (error) {
+        reply.update({ text: errorText2(error) });
+      } finally {
+        askBtn.update({ loading: false });
+      }
     }
     void check();
     void host.storage.get(personaKey).then((stored) => {

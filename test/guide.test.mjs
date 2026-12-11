@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { docUrl, localReply, readGuide, shouldCheckDocs } from "../src/guide.mjs";
+
+test("a host mention checks docs before a reply", async () => {
+  const calls = [];
+  const guide = await readGuide("what can an agent do in openchamber", async (url) => {
+    calls.push(url);
+    return { ok: true, text: async () => "<h1>Agents</h1><p>Use Settings.</p>" };
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0], "https://docs.openchamber.dev/");
+  assert.match(guide.excerpt, /Use Settings/);
+});
+
+test("mcp still comes from the mcp page", async () => {
+  const guide = await readGuide("add an mcp server for the agent", async (url) => {
+    assert.equal(url, "https://docs.openchamber.dev/mcp/");
+    return { ok: true, text: async () => "Settings → MCP" };
+  });
+  assert.equal(guide.path, "/mcp/");
+});
+
+test("a plain hello does not fetch docs", async () => {
+  assert.equal(shouldCheckDocs("hello"), false);
+  assert.equal(await readGuide("hello", async () => { throw new Error("fetched"); }), null);
+});
+
+test("only the docs origin is allowlisted", () => {
+  assert.equal(docUrl("/mcp/"), "https://docs.openchamber.dev/mcp/");
+  assert.throws(() => docUrl("/evil/"));
+});
+
+test("coin and joke stay local", () => {
+  assert.equal(localReply("flip a coin", () => 0), "Heads.");
+  assert.equal(localReply("tell a joke"), "Jokes are not shipped.");
+});

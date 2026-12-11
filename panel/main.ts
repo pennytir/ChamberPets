@@ -2,6 +2,7 @@
 
 import { connectHost, HostRequestError } from "@openchamber/sdk";
 import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
+import { docUrl, docPathFor, localReply, shouldCheckDocs } from "../src/guide.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 
 const host = connectHost();
@@ -182,6 +183,72 @@ host.onReady((ctx) => {
     fill(next);
     await host.storage.set(personaKey, next);
     showCard(`template: ${next.summary}`);
+  }
+
+  let question = "";
+  let replyText = "";
+  const askField = mountTextField(slot(), {
+    label: "Ask them",
+    value: question,
+    multiline: true,
+    rows: 3,
+    helper: "OpenChamber, harness, and agent questions read the docs first.",
+    onChange: (value) => {
+      question = value;
+      askField.update({ value: question });
+    },
+  });
+  const reply = mountText(slot(), { text: "" });
+  const askBtn = mountButton(slot(), { label: "Ask", onClick: () => { void ask(); } });
+  const openBtn = mountButton(slot(), {
+    label: "Open the doc",
+    variant: "outline",
+    disabled: true,
+    onClick: () => { void host.openUrl(docUrl(docPathFor(question))); },
+  });
+  const chatBtn = mountButton(slot(), {
+    label: "Put the step in chat",
+    variant: "ghost",
+    disabled: true,
+    onClick: () => { void host.compose({ text: replyText, mode: "replace" }); },
+  });
+
+  async function ask(): Promise<void> {
+    const text = question.trim();
+    if (!text) return;
+    const local = localReply(text);
+    if (local) {
+      replyText = local;
+      reply.update({ text: local });
+      openBtn.update({ disabled: true });
+      chatBtn.update({ disabled: false });
+      return;
+    }
+    askBtn.update({ loading: true });
+    try {
+      let excerpt = "";
+      let url = "";
+      if (shouldCheckDocs(text)) {
+        const result = await host.serviceRequest({ method: "GET", path: "/guide", query: { q: text.slice(0, 500) } });
+        const body = JSON.parse(result.body) as { guide?: { excerpt?: string; url?: string } };
+        excerpt = body.guide?.excerpt ?? "";
+        url = body.guide?.url ?? "";
+        if (!excerpt) throw new Error("docs did not answer");
+      }
+      const drafted = await host.generate({
+        system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting. Voice stays off.",
+        prompt: excerpt ? `Docs ${url}\n${excerpt}\n\nQuestion: ${text}` : text,
+        maxOutputTokens: 400,
+      });
+      replyText = drafted.text;
+      reply.update({ text: drafted.text });
+      openBtn.update({ disabled: !url });
+      chatBtn.update({ disabled: false });
+    } catch (error) {
+      reply.update({ text: errorText(error) });
+    } finally {
+      askBtn.update({ loading: false });
+    }
   }
 
   void check();
