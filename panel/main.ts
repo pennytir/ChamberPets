@@ -3,7 +3,7 @@
 import { connectHost, HostRequestError } from "@openchamber/sdk";
 import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
 import { contextLine, contextNotice } from "../src/context.mjs";
-import { SKILLS_SH_URL, docUrl, docPathFor, localReply, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
+import { MCP_MARKETS, SKILLS_SH_URL, docUrl, docPathFor, localReply, mcpSearchLine, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
 import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 import { otherProject, projectsLine, switchLine } from "../src/projects.mjs";
@@ -320,6 +320,11 @@ host.onReady((ctx) => {
     variant: "ghost",
     onClick: () => { void host.openUrl(SKILLS_SH_URL); },
   });
+  mountButton(slot(), {
+    label: "Find an MCP server",
+    variant: "ghost",
+    onClick: () => { void host.openUrl(MCP_MARKETS[0].url); },
+  });
   const speakBtn = mountButton(slot(), {
     label: "Speak reply",
     variant: "outline",
@@ -362,6 +367,14 @@ host.onReady((ctx) => {
     if (skillLine) {
       replyText = skillLine;
       reply.update({ text: skillLine });
+      openBtn.update({ disabled: false });
+      chatBtn.update({ disabled: false });
+      return;
+    }
+    const mcpLine = mcpSearchLine(text);
+    if (mcpLine) {
+      replyText = mcpLine;
+      reply.update({ text: mcpLine });
       openBtn.update({ disabled: false });
       chatBtn.update({ disabled: false });
       return;

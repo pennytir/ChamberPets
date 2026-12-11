@@ -134,6 +134,19 @@ export const skillSearchLine = (text) => {
   return "No fitting skill installed? Search https://www.skills.sh/ for an owner/repo skill. Import it in OpenChamber at Settings → Skills → Catalog: add the repo as a source, then install it. Project scope is temporary — delete it after the task. Personal scope stays. Or run `npx skills add <owner/repo>` for OpenCode. Say temporary or keep.";
 };
 
+export const MCP_MARKETS = [
+  { name: "MCP Market", url: "https://mcpmarket.com/" },
+  { name: "MCP Servers", url: "https://mcpservers.org/" },
+  { name: "SafeMCP", url: "https://safemcp.info/" },
+];
+
+export const mcpSearchLine = (text) => {
+  const lower = String(text).toLowerCase();
+  if (!/\bmcp\b/.test(lower) || !/\b(find|search|add|install|server|task)\b/.test(lower)) return null;
+  const markets = MCP_MARKETS.map((market) => market.url).join(", ");
+  return `Search an MCP market for the server: ${markets}. Add it in Settings → MCP as a local command or a remote URL. Project scope is temporary — turn it off or remove it after the task. Personal scope stays. Check SafeMCP before you trust a server.`;
+};
+
 export const localReply = (text, random = Math.random) => {
   const line = String(text).trim();
   if (/\bcoin\b/i.test(line)) return random() < 0.5 ? "Heads." : "Tails.";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DOC_PAGES, SKILLS_SH_URL, docPathFor, docUrl, localReply, readGuide, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
+import { DOC_PAGES, MCP_MARKETS, SKILLS_SH_URL, docPathFor, docUrl, localReply, mcpSearchLine, readGuide, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
 
 test("a host mention checks docs before a reply", async () => {
   const calls = [];
@@ -45,6 +45,16 @@ test("a missing skill sends them to skills.sh with a temporary option", () => {
   assert.match(line, /npx skills add/);
   assert.equal(SKILLS_SH_URL, "https://www.skills.sh/");
   assert.equal(skillSearchLine("hello"), null);
+});
+
+test("an mcp task search names all three markets", () => {
+  const line = mcpSearchLine("find an mcp server for postgres");
+  assert.match(line, /mcpmarket\.com/);
+  assert.match(line, /mcpservers\.org/);
+  assert.match(line, /safemcp\.info/);
+  assert.match(line, /temporary/);
+  assert.equal(MCP_MARKETS.length, 3);
+  assert.equal(mcpSearchLine("hello"), null);
 });
 
 test("mcp still comes from the mcp page", async () => {

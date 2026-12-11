@@ -2757,6 +2757,17 @@ ${GUEST_UI_LOOK_CSS}`;
     if (!/\bskills?\b/.test(lower) || !/\b(find|search|import|install|missing|no skill|look)\b/.test(lower)) return null;
     return "No fitting skill installed? Search https://www.skills.sh/ for an owner/repo skill. Import it in OpenChamber at Settings \u2192 Skills \u2192 Catalog: add the repo as a source, then install it. Project scope is temporary \u2014 delete it after the task. Personal scope stays. Or run `npx skills add <owner/repo>` for OpenCode. Say temporary or keep.";
   };
+  var MCP_MARKETS = [
+    { name: "MCP Market", url: "https://mcpmarket.com/" },
+    { name: "MCP Servers", url: "https://mcpservers.org/" },
+    { name: "SafeMCP", url: "https://safemcp.info/" }
+  ];
+  var mcpSearchLine = (text) => {
+    const lower = String(text).toLowerCase();
+    if (!/\bmcp\b/.test(lower) || !/\b(find|search|add|install|server|task)\b/.test(lower)) return null;
+    const markets = MCP_MARKETS.map((market) => market.url).join(", ");
+    return `Search an MCP market for the server: ${markets}. Add it in Settings \u2192 MCP as a local command or a remote URL. Project scope is temporary \u2014 turn it off or remove it after the task. Personal scope stays. Check SafeMCP before you trust a server.`;
+  };
   var localReply = (text, random = Math.random) => {
     const line = String(text).trim();
     if (/\bcoin\b/i.test(line)) return random() < 0.5 ? "Heads." : "Tails.";
@@ -3256,6 +3267,13 @@ ${card.traits.join("\n")}`;
         void host.openUrl(SKILLS_SH_URL);
       }
     });
+    mountButton(slot(), {
+      label: "Find an MCP server",
+      variant: "ghost",
+      onClick: () => {
+        void host.openUrl(MCP_MARKETS[0].url);
+      }
+    });
     const speakBtn = mountButton(slot(), {
       label: "Speak reply",
       variant: "outline",
@@ -3297,6 +3315,14 @@ ${card.traits.join("\n")}`;
       if (skillLine) {
         replyText = skillLine;
         reply.update({ text: skillLine });
+        openBtn.update({ disabled: false });
+        chatBtn.update({ disabled: false });
+        return;
+      }
+      const mcpLine = mcpSearchLine(text);
+      if (mcpLine) {
+        replyText = mcpLine;
+        reply.update({ text: mcpLine });
         openBtn.update({ disabled: false });
         chatBtn.update({ disabled: false });
         return;

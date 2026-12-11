@@ -11,6 +11,8 @@ Capability map, every topic routes to its docs page before advice: start here (i
 
 If no installed skill fits the job, look on https://www.skills.sh/ for an `owner/repo` skill. Import it through Settings → Skills → Catalog by adding that repo as a source, or with `npx skills add <owner/repo>` for OpenCode. Project scope is temporary and can be deleted after the task. Personal scope stays. Ask which one before recommending. The pet does not install skills itself.
 
+If no MCP server fits the task, search MCP Market, MCP Servers, or SafeMCP. Add the server in Settings → MCP, local or remote. Project scope is temporary. Personal scope stays. The pet does not add servers itself.
+
 Reminders can cover five areas: health and physical wellness, productivity and focus, mental health and mindfulness, digital hygiene and tech maintenance, and social, personal and daily life. The 50 ideas ship in the package. Rules stay opt-in. The quiz only seeds them.
 
 A person companion is a mate. An animal companion is a pet. Both use they. The panel cannot start the floater. The pet speaks only when asked. On macOS the service says the reply with the `say` command. Host Voice Mode in Settings stays the app's own setting.
