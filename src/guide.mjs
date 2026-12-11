@@ -126,6 +126,14 @@ export const docUrl = (path) => {
   return `${DOC_ORIGIN}${path}`;
 };
 
+export const SKILLS_SH_URL = "https://www.skills.sh/";
+
+export const skillSearchLine = (text) => {
+  const lower = String(text).toLowerCase();
+  if (!/\bskills?\b/.test(lower) || !/\b(find|search|import|install|missing|no skill|look)\b/.test(lower)) return null;
+  return "No fitting skill installed? Search https://www.skills.sh/ for an owner/repo skill. Import it in OpenChamber at Settings → Skills → Catalog: add the repo as a source, then install it. Project scope is temporary — delete it after the task. Personal scope stays. Or run `npx skills add <owner/repo>` for OpenCode. Say temporary or keep.";
+};
+
 export const localReply = (text, random = Math.random) => {
   const line = String(text).trim();
   if (/\bcoin\b/i.test(line)) return random() < 0.5 ? "Heads." : "Tails.";

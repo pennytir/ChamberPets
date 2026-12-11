@@ -3,7 +3,7 @@
 import { connectHost, HostRequestError } from "@openchamber/sdk";
 import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
 import { contextLine, contextNotice } from "../src/context.mjs";
-import { docUrl, docPathFor, localReply, shouldCheckDocs } from "../src/guide.mjs";
+import { SKILLS_SH_URL, docUrl, docPathFor, localReply, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
 import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 import { otherProject, projectsLine, switchLine } from "../src/projects.mjs";
@@ -315,6 +315,11 @@ host.onReady((ctx) => {
     onClick: () => { void host.compose({ text: replyText, mode: "replace" }); },
   });
   let speakingNow = false;
+  mountButton(slot(), {
+    label: "Find a skill on skills.sh",
+    variant: "ghost",
+    onClick: () => { void host.openUrl(SKILLS_SH_URL); },
+  });
   const speakBtn = mountButton(slot(), {
     label: "Speak reply",
     variant: "outline",
@@ -349,6 +354,14 @@ host.onReady((ctx) => {
     if (other) {
       replyText = switchLine(other);
       reply.update({ text: replyText });
+      openBtn.update({ disabled: false });
+      chatBtn.update({ disabled: false });
+      return;
+    }
+    const skillLine = skillSearchLine(text);
+    if (skillLine) {
+      replyText = skillLine;
+      reply.update({ text: skillLine });
       openBtn.update({ disabled: false });
       chatBtn.update({ disabled: false });
       return;

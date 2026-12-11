@@ -2751,6 +2751,12 @@ ${GUEST_UI_LOOK_CSS}`;
     if (!DOC_PAGES.includes(path)) throw new Error("doc path is not allowlisted");
     return `${DOC_ORIGIN}${path}`;
   };
+  var SKILLS_SH_URL = "https://www.skills.sh/";
+  var skillSearchLine = (text) => {
+    const lower = String(text).toLowerCase();
+    if (!/\bskills?\b/.test(lower) || !/\b(find|search|import|install|missing|no skill|look)\b/.test(lower)) return null;
+    return "No fitting skill installed? Search https://www.skills.sh/ for an owner/repo skill. Import it in OpenChamber at Settings \u2192 Skills \u2192 Catalog: add the repo as a source, then install it. Project scope is temporary \u2014 delete it after the task. Personal scope stays. Or run `npx skills add <owner/repo>` for OpenCode. Say temporary or keep.";
+  };
   var localReply = (text, random = Math.random) => {
     const line = String(text).trim();
     if (/\bcoin\b/i.test(line)) return random() < 0.5 ? "Heads." : "Tails.";
@@ -3243,6 +3249,13 @@ ${card.traits.join("\n")}`;
       }
     });
     let speakingNow = false;
+    mountButton(slot(), {
+      label: "Find a skill on skills.sh",
+      variant: "ghost",
+      onClick: () => {
+        void host.openUrl(SKILLS_SH_URL);
+      }
+    });
     const speakBtn = mountButton(slot(), {
       label: "Speak reply",
       variant: "outline",
@@ -3276,6 +3289,14 @@ ${card.traits.join("\n")}`;
       if (other) {
         replyText = switchLine(other);
         reply.update({ text: replyText });
+        openBtn.update({ disabled: false });
+        chatBtn.update({ disabled: false });
+        return;
+      }
+      const skillLine = skillSearchLine(text);
+      if (skillLine) {
+        replyText = skillLine;
+        reply.update({ text: skillLine });
         openBtn.update({ disabled: false });
         chatBtn.update({ disabled: false });
         return;

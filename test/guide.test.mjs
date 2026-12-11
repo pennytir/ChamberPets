@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DOC_PAGES, docPathFor, docUrl, localReply, readGuide, shouldCheckDocs } from "../src/guide.mjs";
+import { DOC_PAGES, SKILLS_SH_URL, docPathFor, docUrl, localReply, readGuide, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
 
 test("a host mention checks docs before a reply", async () => {
   const calls = [];
@@ -36,6 +36,15 @@ test("repository config comes from its own page", async () => {
     return { ok: true, text: async () => ".openchamber/project.json" };
   });
   assert.equal(guide.path, "/repository-config/");
+});
+
+test("a missing skill sends them to skills.sh with a temporary option", () => {
+  const line = skillSearchLine("find a skill to review pull requests");
+  assert.match(line, /skills\.sh/);
+  assert.match(line, /temporary/);
+  assert.match(line, /npx skills add/);
+  assert.equal(SKILLS_SH_URL, "https://www.skills.sh/");
+  assert.equal(skillSearchLine("hello"), null);
 });
 
 test("mcp still comes from the mcp page", async () => {
