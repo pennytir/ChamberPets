@@ -3047,6 +3047,16 @@ ${card.traits.join("\n")}`;
       return;
     }
     mounted = true;
+    const header = document.createElement("div");
+    header.className = "cp-header";
+    const heading = document.createElement("div");
+    heading.className = "cp-title";
+    heading.textContent = "ChamberPets";
+    const subheading = document.createElement("div");
+    subheading.className = "cp-muted";
+    subheading.textContent = "They edit here. The service keeps files, the clock, and the floater.";
+    header.append(heading, subheading);
+    root.append(header);
     const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
     const detail = mountText(slot(), { text: "" });
     const projectsNote = mountText(slot(), { text: "No project is open." });
