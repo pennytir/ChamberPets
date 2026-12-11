@@ -30,6 +30,14 @@ test("a workflow question comes from the workflows page", async () => {
   assert.equal(guide.path, "/workflows/");
 });
 
+test("repository config comes from its own page", async () => {
+  const guide = await readGuide("what repository config can I commit for this project", async (url) => {
+    assert.equal(url, "https://docs.openchamber.dev/repository-config/");
+    return { ok: true, text: async () => ".openchamber/project.json" };
+  });
+  assert.equal(guide.path, "/repository-config/");
+});
+
 test("mcp still comes from the mcp page", async () => {
   const guide = await readGuide("add an mcp server for the agent", async (url) => {
     assert.equal(url, "https://docs.openchamber.dev/mcp/");

@@ -4,6 +4,7 @@ export const DOC_ORIGIN = "https://docs.openchamber.dev";
 
 const PAGES = [
   ["workflow", "/workflows/"],
+  ["repository", "/repository-config/"],
   ["multi-run", "/multi-run/"],
   ["parallel", "/multi-run/"],
   ["walkthrough", "/walkthrough/"],
