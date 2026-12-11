@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { PET_RAM_MAX, readPetContribution, visiblePets } from "../src/index.ts";
+import { PET_RAM_MAX, collapsePanel, popOut, readPetContribution, visiblePets } from "../src/index.ts";
 
 test("a pet contribution is a face, not a page", () => {
   assert.deepEqual(readPetContribution({ face: "assets/penny.svg", title: "Penny", size: 72 }), {
@@ -18,6 +18,16 @@ test("closing the panel does not drop the pets", () => {
   const pets = [{ face: "assets/penny.svg", title: "Penny", size: 72 }];
   assert.equal(visiblePets({ pets, panelOpen: true }), pets);
   assert.equal(visiblePets({ pets, panelOpen: false }), pets);
+});
+
+test("pop out closes the panel and opens the modal, and collapse leaves the modal open", () => {
+  const pets = [{ face: "assets/penny.svg", title: "Penny", size: 72 }];
+  const opened = popOut({ open: false, panelOpen: true, pets });
+  assert.deepEqual(opened, { open: true, panelOpen: false, pets });
+  const collapsed = collapsePanel(opened);
+  assert.equal(collapsed.open, true);
+  assert.equal(collapsed.panelOpen, false);
+  assert.equal(collapsed.pets, pets);
 });
 
 test("the ram cap is 8 MB", () => {

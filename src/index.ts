@@ -81,4 +81,22 @@ export type PetLayer = {
   panelOpen: boolean;
 };
 
+export type PetModalState = {
+  open: boolean;
+  panelOpen: boolean;
+  pets: readonly PetSpec[];
+};
+
 export const visiblePets = (layer: PetLayer): readonly PetSpec[] => layer.pets;
+
+export const popOut = (state: PetModalState): PetModalState => ({
+  open: true,
+  panelOpen: false,
+  pets: state.pets,
+});
+
+export const collapsePanel = (state: PetModalState): PetModalState => ({
+  open: state.open,
+  panelOpen: false,
+  pets: state.pets,
+});
