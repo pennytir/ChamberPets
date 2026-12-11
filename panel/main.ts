@@ -4,6 +4,7 @@ import { connectHost, HostRequestError } from "@openchamber/sdk";
 import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
 import { contextLine, contextNotice } from "../src/context.mjs";
 import { docUrl, docPathFor, localReply, shouldCheckDocs } from "../src/guide.mjs";
+import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 
 const host = connectHost();
@@ -12,6 +13,25 @@ if (!(root instanceof HTMLElement)) throw new Error("missing root");
 
 let mounted = false;
 let projectDirectory: string | null = null;
+let sessionId: string | null = null;
+let goalText = "";
+let workingWith = "";
+let draftedGoal = "";
+let goalNote: { update: (props: { text: string }) => void } | null = null;
+
+const refreshGoal = async (): Promise<void> => {
+  if (!goalNote) return;
+  if (!sessionId) {
+    goalNote.update({ text: "No session is open." });
+    return;
+  }
+  const saved = await host.storage.get(goalKey).catch(() => undefined);
+  if (!shouldAskGoal(sessionId, typeof saved === "string" ? saved : undefined)) {
+    goalNote.update({ text: "This session already has a confirmed goal message." });
+    return;
+  }
+  goalNote.update({ text: "What is the goal? What are they working with?" });
+};
 let kind = "pet";
 let name = "";
 let summary = "";
@@ -32,12 +52,68 @@ const errorText = (error: unknown): string => (
 host.onReady((ctx) => {
   applyHostReady(ctx, document.documentElement);
   projectDirectory = ctx.directory;
-  if (mounted) return;
+  sessionId = ctx.session?.id ?? null;
+  if (mounted) {
+    void refreshGoal();
+    return;
+  }
   mounted = true;
 
   const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
   const detail = mountText(slot(), { text: "" });
+  goalNote = mountText(slot(), { text: "What is the goal? What are they working with?" });
+  const goalField = mountTextField(slot(), {
+    label: "Goal",
+    value: goalText,
+    onChange: (value) => {
+      goalText = value;
+      goalField.update({ value: goalText });
+    },
+  });
+  const withField = mountTextField(slot(), {
+    label: "Working with",
+    value: workingWith,
+    onChange: (value) => {
+      workingWith = value;
+      withField.update({ value: workingWith });
+    },
+  });
+  const draftLine = mountText(slot(), { text: "" });
+  mountButton(slot(), {
+    label: "Draft goal",
+    onClick: () => {
+      const prompt = goalPrompt(goalText, workingWith);
+      if (!prompt) {
+        draftLine.update({ text: "Name the finish line and what they are working with." });
+        return;
+      }
+      void host.generate({
+        system: "Write only the objective. It must stand alone.",
+        prompt,
+        maxOutputTokens: 200,
+      }).then((result) => {
+        draftedGoal = result.text.trim();
+        draftLine.update({ text: draftedGoal });
+      }).catch((error: unknown) => draftLine.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Confirm and send",
+    variant: "default",
+    onClick: () => {
+      if (!sessionId || draftedGoal.length < 8) {
+        draftLine.update({ text: sessionId ? "Draft the goal first." : "No session is open." });
+        return;
+      }
+      void host.prompt({ text: draftedGoal, send: true }).then(async () => {
+        await host.storage.set(goalKey, sessionId);
+        draftLine.update({ text: "Sent on this session. Arm the composer target if this should keep running as a goal." });
+      }).catch((error: unknown) => draftLine.update({ text: errorText(error) }));
+    },
+  });
   mountText(slot(), { text: "This panel edits. The service keeps files, the clock, and the floater." });
+
+  void refreshGoal();
   const checkBtn = mountButton(slot(), { label: "Check again", variant: "ghost", onClick: () => { void check(); } });
 
   const kindSelect = mountSelect(slot(), {

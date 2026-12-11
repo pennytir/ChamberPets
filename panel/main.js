@@ -484,7 +484,7 @@
   // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/session-links.js
   var guestSessionLinkCalls = (request, nextId2, refuse, hostSupportsTargets) => {
     const envelope = { channel: OPENCHAMBER_SDK_CHANNEL, v: OPENCHAMBER_SDK_API_VERSION };
-    const badTarget = (sessionId) => sessionId !== void 0 && (!sessionId.trim() || sessionId.length > 1024);
+    const badTarget = (sessionId2) => sessionId2 !== void 0 && (!sessionId2.trim() || sessionId2.length > 1024);
     const unsupported = () => refuse("UNSUPPORTED", "This OpenChamber cannot target a session or remove a link.");
     return {
       sessionLink: (payload) => {
@@ -494,15 +494,15 @@
           return unsupported();
         return request({ ...envelope, type: "session-link", id: nextId2(), payload: { ...clampAttachRequest(payload), sessionId: payload.sessionId } });
       },
-      sessionUnlink: ({ url, sessionId }) => {
-        if (badTarget(sessionId))
+      sessionUnlink: ({ url, sessionId: sessionId2 }) => {
+        if (badTarget(sessionId2))
           return refuse("HOST_REJECTED", "Identity must contain 1 to 1024 characters.");
         if (!hostSupportsTargets())
           return unsupported();
         const address = url.trim().slice(0, GUEST_ATTACH_URL_MAX);
         if (!address)
           return refuse("BAD_PATH", "A link URL is required.");
-        return request({ ...envelope, type: "session-unlink", id: nextId2(), payload: { url: address, sessionId } });
+        return request({ ...envelope, type: "session-unlink", id: nextId2(), payload: { url: address, sessionId: sessionId2 } });
       }
     };
   };
@@ -1166,9 +1166,9 @@
           throw new HostRequestError("HOST_REJECTED", "Host did not stop the shell.");
         return { stopped: true };
       },
-      openSession: async (sessionId, options2) => {
-        requireIdentity(sessionId);
-        await request({ ...envelope, type: "open-session", id: nextId(ids), payload: { sessionId, messageId: options2?.messageId } });
+      openSession: async (sessionId2, options2) => {
+        requireIdentity(sessionId2);
+        await request({ ...envelope, type: "open-session", id: nextId(ids), payload: { sessionId: sessionId2, messageId: options2?.messageId } });
       },
       storage: {
         get: async (key, options2) => {
@@ -2648,6 +2648,7 @@ ${GUEST_UI_LOOK_CSS}`;
     ["context", "/context/"],
     ["in work", "/sessions-in-work/"],
     ["chats", "/chats/"],
+    ["goal", "/session-goals/"],
     ["knowledge", "/notes-todos-plans/"],
     ["git", "/git/"],
     ["mcp", "/mcp/"],
@@ -2679,6 +2680,18 @@ ${GUEST_UI_LOOK_CSS}`;
     if (/\bcoin\b/i.test(line)) return random() < 0.5 ? "Heads." : "Tails.";
     if (/\bjoke\b/i.test(line)) return "Jokes are not shipped.";
     return null;
+  };
+
+  // src/goal.mjs
+  var goalKey = "chamberpets.goalSession";
+  var shouldAskGoal = (sessionId2, savedId) => typeof sessionId2 === "string" && sessionId2.length > 0 && sessionId2 !== savedId;
+  var goalPrompt = (goal, workingWith2) => {
+    const objective = String(goal ?? "").trim();
+    const withWhat = String(workingWith2 ?? "").trim();
+    if (objective.length < 8 || withWhat.length < 2) return null;
+    return `Goal: ${objective}
+Working with: ${withWhat}
+Write one self-contained objective. Someone who has not seen the chat must know what finished looks like. Use they. Do not say continue or fix it.`;
   };
 
   // src/persona.mjs
@@ -2760,6 +2773,24 @@ ${card.traits.join("\n")}`;
   if (!(root instanceof HTMLElement)) throw new Error("missing root");
   var mounted = false;
   var projectDirectory = null;
+  var sessionId = null;
+  var goalText = "";
+  var workingWith = "";
+  var draftedGoal = "";
+  var goalNote = null;
+  var refreshGoal = async () => {
+    if (!goalNote) return;
+    if (!sessionId) {
+      goalNote.update({ text: "No session is open." });
+      return;
+    }
+    const saved = await host.storage.get(goalKey).catch(() => void 0);
+    if (!shouldAskGoal(sessionId, typeof saved === "string" ? saved : void 0)) {
+      goalNote.update({ text: "This session already has a confirmed goal message." });
+      return;
+    }
+    goalNote.update({ text: "What is the goal? What are they working with?" });
+  };
   var kind = "pet";
   var name = "";
   var summary = "";
@@ -2775,11 +2806,66 @@ ${card.traits.join("\n")}`;
   host.onReady((ctx) => {
     applyHostReady(ctx, document.documentElement);
     projectDirectory = ctx.directory;
-    if (mounted) return;
+    sessionId = ctx.session?.id ?? null;
+    if (mounted) {
+      void refreshGoal();
+      return;
+    }
     mounted = true;
     const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
     const detail = mountText(slot(), { text: "" });
+    goalNote = mountText(slot(), { text: "What is the goal? What are they working with?" });
+    const goalField = mountTextField(slot(), {
+      label: "Goal",
+      value: goalText,
+      onChange: (value) => {
+        goalText = value;
+        goalField.update({ value: goalText });
+      }
+    });
+    const withField = mountTextField(slot(), {
+      label: "Working with",
+      value: workingWith,
+      onChange: (value) => {
+        workingWith = value;
+        withField.update({ value: workingWith });
+      }
+    });
+    const draftLine = mountText(slot(), { text: "" });
+    mountButton(slot(), {
+      label: "Draft goal",
+      onClick: () => {
+        const prompt = goalPrompt(goalText, workingWith);
+        if (!prompt) {
+          draftLine.update({ text: "Name the finish line and what they are working with." });
+          return;
+        }
+        void host.generate({
+          system: "Write only the objective. It must stand alone.",
+          prompt,
+          maxOutputTokens: 200
+        }).then((result) => {
+          draftedGoal = result.text.trim();
+          draftLine.update({ text: draftedGoal });
+        }).catch((error) => draftLine.update({ text: errorText2(error) }));
+      }
+    });
+    mountButton(slot(), {
+      label: "Confirm and send",
+      variant: "default",
+      onClick: () => {
+        if (!sessionId || draftedGoal.length < 8) {
+          draftLine.update({ text: sessionId ? "Draft the goal first." : "No session is open." });
+          return;
+        }
+        void host.prompt({ text: draftedGoal, send: true }).then(async () => {
+          await host.storage.set(goalKey, sessionId);
+          draftLine.update({ text: "Sent on this session. Arm the composer target if this should keep running as a goal." });
+        }).catch((error) => draftLine.update({ text: errorText2(error) }));
+      }
+    });
     mountText(slot(), { text: "This panel edits. The service keeps files, the clock, and the floater." });
+    void refreshGoal();
     const checkBtn = mountButton(slot(), { label: "Check again", variant: "ghost", onClick: () => {
       void check();
     } });
