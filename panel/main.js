@@ -342,13 +342,13 @@
     const url = request.url.trim().slice(0, GUEST_ATTACH_URL_MAX);
     const text = request.text?.trim().slice(0, GUEST_ATTACH_TEXT_MAX);
     const author = request.author?.trim().slice(0, GUEST_ATTACH_AUTHOR_MAX);
-    const kind = request.kind === "pull" ? "pull" : "issue";
+    const kind2 = request.kind === "pull" ? "pull" : "issue";
     const next = {
       providerId: request.providerId.trim(),
       id,
       title: title || id,
       url,
-      kind
+      kind: kind2
     };
     if (text) {
       next.text = text;
@@ -356,7 +356,7 @@
     if (author) {
       next.author = author;
     }
-    if (kind === "pull") {
+    if (kind2 === "pull") {
       const head = clampBranch(request.branches?.head);
       const base = clampBranch(request.branches?.base);
       if (head && base) {
@@ -1731,8 +1731,8 @@
   ];
   var applyHostTheme = (theme, root) => {
     root.style.colorScheme = theme.mode;
-    for (const [name, key] of TOKEN_VARS) {
-      root.style.setProperty(name, theme.tokens[key]);
+    for (const [name2, key] of TOKEN_VARS) {
+      root.style.setProperty(name2, theme.tokens[key]);
     }
     for (const [alias, hostName, key] of SYNTAX_TOKEN_VARS) {
       const value = theme.tokens[key] ?? "";
@@ -1782,7 +1782,7 @@
     "font-mono": "mono",
     "radius": "radius"
   };
-  var v = (name, fallback) => `var(--${name}, var(--oc-${OC_ALIAS[name]}, ${fallback}))`;
+  var v = (name2, fallback) => `var(--${name2}, var(--oc-${OC_ALIAS[name2]}, ${fallback}))`;
   var bg = v("surface-background", "transparent");
   var elevated = v("surface-elevated", "transparent");
   var elevatedFg = v("surface-elevated-foreground", "inherit");
@@ -1829,10 +1829,10 @@
   --oc-sdk-float-edge: rgb(0 0 0 / 0.55);
   --oc-sdk-float: inset 0 1px 0 0 rgb(255 255 255 / 0.04), inset 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 8px 16px 0 rgb(0 0 0 / 0.25), 0 4px 8px 0 rgb(0 0 0 / 0.25);
 }`;
-  var tone = (name) => {
-    const color = v(`status-${name}`, "currentColor");
+  var tone = (name2) => {
+    const color = v(`status-${name2}`, "currentColor");
     return `
-.oc-sdk[data-tone="${name}"], .oc-sdk [data-tone="${name}"] { --oc-sdk-tone: ${color}; --oc-sdk-tone-text: ${v(`${name}-text`, "inherit")}; }`;
+.oc-sdk[data-tone="${name2}"], .oc-sdk [data-tone="${name2}"] { --oc-sdk-tone: ${color}; --oc-sdk-tone-text: ${v(`${name2}-text`, "inherit")}; }`;
   };
   var len = (px) => `calc(${px}rem / 14)`;
   var UI_SIZE_CSS = `
@@ -2063,6 +2063,79 @@ ${GUEST_SCROLLBAR_CSS}
 ${UI_SIZE_CSS}
 ${GUEST_UI_LOOK_CSS}`;
 
+  // src/persona.mjs
+  var FORBIDDEN = /\b(shame|streak|sick|sickness|death|die|died|dead|kill)\b/i;
+  var WATER = /* @__PURE__ */ new Set([1, 2, 3]);
+  var FOCUS = /* @__PURE__ */ new Set([25, 50, 90]);
+  var personaKey = "chamberpets.persona";
+  var sanitizeReminders = (value) => {
+    if (!value || typeof value !== "object") return {};
+    const reminders = {};
+    if (WATER.has(value.waterHours)) reminders.waterHours = value.waterHours;
+    if (FOCUS.has(value.focusMinutes)) reminders.focusMinutes = value.focusMinutes;
+    return reminders;
+  };
+  var templateCard = (fields) => {
+    const kind2 = fields?.kind === "mate" ? "mate" : "pet";
+    const name2 = String(fields?.name ?? "").trim().slice(0, 60);
+    const given = String(fields?.summary ?? "").trim().slice(0, 280);
+    const summary2 = given || (name2 ? `${name2} is a ${kind2}.` : `They are a ${kind2}.`);
+    const traits2 = (Array.isArray(fields?.traits) ? fields.traits : []).map((trait) => String(trait).trim()).filter(Boolean).slice(0, 8);
+    return { kind: kind2, name: name2, pronouns: "they", summary: summary2, traits: traits2, reminders: sanitizeReminders(fields?.reminders) };
+  };
+  var retake = (card, wipe) => {
+    const next = templateCard({ kind: "pet", name: "", summary: "", traits: [] });
+    next.reminders = wipe ? {} : sanitizeReminders(card?.reminders);
+    return next;
+  };
+  var parseDraft = (text, base) => {
+    const start = String(text).indexOf("{");
+    const end = String(text).lastIndexOf("}");
+    if (start < 0 || end <= start) return { ok: false, reason: "not JSON" };
+    let raw;
+    try {
+      raw = JSON.parse(text.slice(start, end + 1));
+    } catch {
+      return { ok: false, reason: "not JSON" };
+    }
+    if (typeof raw?.summary !== "string" || !Array.isArray(raw.traits) || raw.traits.some((trait) => typeof trait !== "string")) {
+      return { ok: false, reason: "missing summary or traits" };
+    }
+    const joined = `${raw.summary} ${raw.traits.join(" ")}`;
+    if (FORBIDDEN.test(joined) || /\bit\b/i.test(joined)) return { ok: false, reason: "use they, and no shame, streak, sickness, or death" };
+    return {
+      ok: true,
+      card: {
+        ...base,
+        summary: raw.summary.trim().slice(0, 280),
+        traits: raw.traits.map((trait) => trait.trim()).filter(Boolean).slice(0, 8)
+      }
+    };
+  };
+  var draftPrompt = (card, reason) => {
+    const repair = reason ? ` The last card was rejected: ${reason}.` : "";
+    return `Return JSON only: {"summary":"...","traits":["..."]}. ${card.name || "They"} is a ${card.kind}. Use they, never it. Traits describe them, never the person who keeps them. No shame, streak, sickness, or death.${repair}
+${card.summary}
+${card.traits.join("\n")}`;
+  };
+  var draftCard = async (fields, generate) => {
+    const template = templateCard(fields);
+    if (!generate) return { card: template, source: "template" };
+    let reason = "";
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let text = "";
+      try {
+        text = await generate(draftPrompt(template, reason));
+      } catch {
+        return { card: template, source: "template" };
+      }
+      const parsed = parseDraft(String(text ?? ""), template);
+      if (parsed.ok) return { card: parsed.card, source: "model" };
+      reason = parsed.reason;
+    }
+    return { card: template, source: "template" };
+  };
+
   // panel/main.ts
   var host = connectHost();
   var status = document.querySelector("#status");
@@ -2093,8 +2166,67 @@ ${GUEST_UI_LOOK_CSS}`;
   button2.addEventListener("click", () => {
     void check();
   });
+  var field2 = (id) => {
+    const node = document.querySelector(id);
+    if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement)) {
+      throw new Error(`missing ${id}`);
+    }
+    return node;
+  };
+  var kind = field2("#kind");
+  var name = field2("#name");
+  var summary = field2("#summary");
+  var traits = field2("#traits");
+  var water = field2("#water");
+  var focus = field2("#focus");
+  var cardLine = document.querySelector("#card");
+  if (!(cardLine instanceof HTMLElement)) throw new Error("missing card");
+  var readFields = () => templateCard({
+    kind: kind.value,
+    name: name.value,
+    summary: summary.value,
+    traits: traits.value.split("\n"),
+    reminders: {
+      waterHours: Number(water.value),
+      focusMinutes: Number(focus.value)
+    }
+  });
+  var showCard = (card, source = "template") => {
+    cardLine.textContent = `${source}: ${card.summary}`;
+  };
+  var fill = (card) => {
+    kind.value = card.kind;
+    name.value = card.name;
+    summary.value = card.summary;
+    traits.value = card.traits.join("\n");
+    water.value = card.reminders.waterHours ? String(card.reminders.waterHours) : "";
+    focus.value = card.reminders.focusMinutes ? String(card.reminders.focusMinutes) : "";
+  };
+  var save = async (card, source) => {
+    await host.storage.set(personaKey, card);
+    showCard(card, source);
+  };
+  document.querySelector("#save")?.addEventListener("click", () => {
+    const defaults = readFields();
+    void save(defaults, "template").then(async () => {
+      const drafted = await draftCard(defaults, async (prompt) => (await host.generate({ prompt, maxOutputTokens: 400 })).text);
+      await save(drafted.card, drafted.source);
+    }).catch((error) => {
+      show(error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error));
+    });
+  });
+  var retakeTo = (wipe) => {
+    const next = retake(readFields(), wipe);
+    fill(next);
+    void save(next, "template");
+  };
+  document.querySelector("#keep")?.addEventListener("click", () => retakeTo(false));
+  document.querySelector("#wipe")?.addEventListener("click", () => retakeTo(true));
   host.onReady((ctx) => {
     applyHostReady(ctx, document.documentElement);
     void check();
+    void host.storage.get(personaKey).then((stored) => {
+      if (stored && typeof stored === "object") fill(templateCard(stored));
+    }).catch(() => void 0);
   });
 })();
