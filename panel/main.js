@@ -41,13 +41,13 @@
 }
 `;
   function installGuestScrollbarActivity(doc) {
-    const root = doc.documentElement;
-    if (root.hasAttribute("data-oc-scrollbar-activity"))
+    const root2 = doc.documentElement;
+    if (root2.hasAttribute("data-oc-scrollbar-activity"))
       return;
-    root.setAttribute("data-oc-scrollbar-activity", "");
+    root2.setAttribute("data-oc-scrollbar-activity", "");
     const timers = /* @__PURE__ */ new WeakMap();
     doc.addEventListener("scroll", (event) => {
-      const target = event.target === doc ? root : event.target;
+      const target = event.target === doc ? root2 : event.target;
       if (!(target instanceof Element))
         return;
       if (!target.hasAttribute("data-oc-scrolling"))
@@ -1729,26 +1729,26 @@
     ["--oc-syntax-variable", "--syntax-variable", "syntaxVariable"],
     ["--oc-syntax-operator", "--syntax-operator", "syntaxOperator"]
   ];
-  var applyHostTheme = (theme, root) => {
-    root.style.colorScheme = theme.mode;
+  var applyHostTheme = (theme, root2) => {
+    root2.style.colorScheme = theme.mode;
     for (const [name2, key] of TOKEN_VARS) {
-      root.style.setProperty(name2, theme.tokens[key]);
+      root2.style.setProperty(name2, theme.tokens[key]);
     }
     for (const [alias, hostName, key] of SYNTAX_TOKEN_VARS) {
       const value = theme.tokens[key] ?? "";
-      root.style.setProperty(alias, value);
-      root.style.setProperty(hostName, value);
+      root2.style.setProperty(alias, value);
+      root2.style.setProperty(hostName, value);
     }
-    root.style.setProperty("font-family", theme.tokens.font);
-    root.style.setProperty("font-size", theme.tokens.fontSize ?? "0.875rem");
-    root.style.setProperty("line-height", "1.45");
-    root.style.setProperty("color", theme.tokens.foreground);
+    root2.style.setProperty("font-family", theme.tokens.font);
+    root2.style.setProperty("font-size", theme.tokens.fontSize ?? "0.875rem");
+    root2.style.setProperty("line-height", "1.45");
+    root2.style.setProperty("color", theme.tokens.foreground);
   };
-  var applyHostReady = (ctx, root) => {
-    applyHostTheme(ctx.theme, root);
-    if (root.dataset) {
-      root.dataset.ocSurface = ctx.surface;
-      root.dataset.ocTheme = ctx.theme.mode;
+  var applyHostReady = (ctx, root2) => {
+    applyHostTheme(ctx.theme, root2);
+    if (root2.dataset) {
+      root2.dataset.ocSurface = ctx.surface;
+      root2.dataset.ocTheme = ctx.theme.mode;
     }
   };
 
@@ -2063,6 +2063,566 @@ ${GUEST_SCROLLBAR_CSS}
 ${UI_SIZE_CSS}
 ${GUEST_UI_LOOK_CSS}`;
 
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/dom.js
+  var STYLE_ID = "oc-sdk-ui-style";
+  var clearNode = (node) => {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  };
+  var ensureStyle = (css) => {
+    const existing = document.getElementById(STYLE_ID);
+    if (existing instanceof HTMLStyleElement) {
+      if (existing.textContent !== css) {
+        existing.textContent = css;
+      }
+      return;
+    }
+    installGuestScrollbarActivity(document);
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = css;
+    document.head.appendChild(style);
+  };
+  var el = (tag, className) => {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    return node;
+  };
+  var button = (className) => {
+    const node = el("button", className);
+    node.type = "button";
+    return node;
+  };
+  var setText = (node, text) => {
+    const next = text ?? "";
+    if (node.textContent !== next) {
+      node.textContent = next;
+    }
+  };
+  var setAttr = (node, name2, value) => {
+    if (value === void 0 || value === null || value === "") {
+      node.removeAttribute(name2);
+    } else if (node.getAttribute(name2) !== value) {
+      node.setAttribute(name2, value);
+    }
+  };
+  var onOutsideClick = (node, handler) => {
+    const listener = (event) => {
+      if (event.target instanceof Node && node.contains(event.target)) {
+        return;
+      }
+      handler();
+    };
+    document.addEventListener("pointerdown", listener, true);
+    return () => {
+      document.removeEventListener("pointerdown", listener, true);
+    };
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/button.js
+  var ring = () => {
+    const spinner = document.createElement("span");
+    spinner.className = "oc-sdk-spinner-ring";
+    spinner.setAttribute("aria-hidden", "true");
+    return spinner;
+  };
+  var mountButton = (root2, initial) => {
+    ensureStyle(UI_CSS);
+    let props = initial;
+    const node = button("oc-sdk oc-sdk-btn");
+    const spinner = ring();
+    const label = document.createElement("span");
+    node.append(label);
+    root2.append(node);
+    const paint = () => {
+      node.dataset.variant = props.variant ?? "default";
+      node.dataset.size = props.size ?? "default";
+      node.disabled = Boolean(props.disabled) || Boolean(props.loading);
+      node.dataset.loading = props.loading ? "true" : "false";
+      node.setAttribute("aria-busy", props.loading ? "true" : "false");
+      if (props.loading && spinner.parentNode !== node) {
+        node.prepend(spinner);
+      } else if (!props.loading && spinner.parentNode === node) {
+        spinner.remove();
+      }
+      setText(label, props.label);
+    };
+    const onClick = () => {
+      if (props.disabled || props.loading) {
+        return;
+      }
+      props.onClick();
+    };
+    node.addEventListener("click", onClick);
+    paint();
+    return {
+      update: (next) => {
+        props = { ...props, ...next };
+        paint();
+      },
+      dispose: () => {
+        node.removeEventListener("click", onClick);
+        node.remove();
+      }
+    };
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/field.js
+  var mountTextField = (root2, initial) => {
+    ensureStyle(UI_CSS);
+    let props = initial;
+    const field2 = el("label", "oc-sdk oc-sdk-field");
+    const caption = el("span", "oc-sdk-field-label");
+    const input = props.multiline ? el("textarea", "oc-sdk-input") : el("input", "oc-sdk-input");
+    const note = el("span", "oc-sdk-field-note");
+    field2.append(caption, input, note);
+    root2.append(field2);
+    const paint = () => {
+      setText(caption, props.label);
+      caption.hidden = !props.label;
+      if (input instanceof HTMLInputElement) {
+        input.type = props.password ? "password" : "text";
+      } else {
+        input.rows = props.rows ?? 3;
+      }
+      if (input.value !== props.value) {
+        input.value = props.value;
+      }
+      input.disabled = Boolean(props.disabled);
+      setAttr(input, "placeholder", props.placeholder);
+      input.dataset.mono = props.mono ? "true" : "false";
+      const invalid = Boolean(props.error);
+      field2.dataset.invalid = invalid ? "true" : "false";
+      input.setAttribute("aria-invalid", invalid ? "true" : "false");
+      const text = props.error ?? props.helper ?? "";
+      setText(note, text);
+      note.hidden = text === "";
+    };
+    const onInput = () => {
+      props.onChange(input.value);
+    };
+    input.addEventListener("input", onInput);
+    paint();
+    return {
+      update: (next) => {
+        props = { ...props, ...next };
+        paint();
+      },
+      dispose: () => {
+        input.removeEventListener("input", onInput);
+        field2.remove();
+      }
+    };
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/icons.js
+  var SVG_NS = "http://www.w3.org/2000/svg";
+  var ICON_PATH = {
+    search: "M18.031 16.617l4.283 4.282-1.415 1.415-4.282-4.283A8.96 8.96 0 0 1 11 20c-4.968 0-9-4.032-9-9s4.032-9 9-9 9 4.032 9 9a8.96 8.96 0 0 1-1.969 5.617zm-2.006-.742A6.977 6.977 0 0 0 18 11c0-3.868-3.133-7-7-7-3.868 0-7 3.132-7 7 0 3.867 3.132 7 7 7a6.977 6.977 0 0 0 4.875-1.975l.15-.15z",
+    chevron: "M12 13.172l4.95-4.95 1.414 1.414L12 16 5.636 9.636 7.05 8.222z",
+    check: "M10 15.172l9.192-9.193 1.415 1.414L10 18l-6.364-6.364 1.414-1.414z",
+    close: "M12 10.586l4.95-4.95 1.414 1.414-4.95 4.95 4.95 4.95-1.414 1.414-4.95-4.95-4.95 4.95-1.414-1.414 4.95-4.95-4.95-4.95L7.05 5.636z"
+  };
+  var icon = (name2, size, className) => {
+    const node = document.createElementNS(SVG_NS, "svg");
+    node.setAttribute("viewBox", "0 0 24 24");
+    node.setAttribute("width", String(size));
+    node.setAttribute("height", String(size));
+    node.style.width = len(size);
+    node.style.height = len(size);
+    node.setAttribute("aria-hidden", "true");
+    node.setAttribute("fill", "currentColor");
+    if (className) {
+      node.setAttribute("class", className);
+    }
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", ICON_PATH[name2]);
+    node.append(path);
+    return node;
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/navigation.js
+  var navigationKey = (event, axis = "vertical") => {
+    const [next, previous] = axis === "vertical" ? ["ArrowDown", "ArrowUp"] : ["ArrowRight", "ArrowLeft"];
+    if (event.key === next || event.ctrlKey && event.key.toLowerCase() === "n")
+      return "next";
+    if (event.key === previous || event.ctrlKey && event.key.toLowerCase() === "p")
+      return "previous";
+    if (event.key === "Home")
+      return "first";
+    if (event.key === "End")
+      return "last";
+    return null;
+  };
+  var moveListSelection = (items, currentId, key) => {
+    const enabled = items.filter((item) => !item.disabled);
+    if (enabled.length === 0) {
+      return null;
+    }
+    const first = enabled[0];
+    const last = enabled[enabled.length - 1];
+    if (key === "first" || !first || !last) {
+      return first?.id ?? null;
+    }
+    if (key === "last") {
+      return last.id;
+    }
+    const index = enabled.findIndex((item) => item.id === currentId);
+    if (index === -1) {
+      return key === "next" ? first.id : last.id;
+    }
+    const target = enabled[Math.min(enabled.length - 1, Math.max(0, index + (key === "next" ? 1 : -1)))];
+    return target?.id ?? null;
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/option.js
+  var optionId = (uid, id) => `${uid}-${id ?? ""}`;
+  var createOption = (uid, role, spec, on) => {
+    const node = button("oc-sdk-option");
+    node.id = optionId(uid, spec.id);
+    node.setAttribute("role", role);
+    node.tabIndex = -1;
+    node.disabled = Boolean(spec.disabled);
+    if (role === "option") {
+      node.setAttribute("aria-selected", spec.selected ? "true" : "false");
+    }
+    node.dataset.destructive = spec.destructive ? "true" : "false";
+    const label = el("span", "oc-sdk-option-label");
+    label.textContent = spec.label;
+    node.append(label);
+    if (spec.hint) {
+      const hint = el("span", "oc-sdk-option-hint");
+      hint.textContent = spec.hint;
+      node.append(hint);
+    }
+    if (role === "option") {
+      node.dataset.mark = "check";
+      const check = el("span", "oc-sdk-option-check");
+      check.append(icon("check", 14));
+      node.append(check);
+    }
+    node.addEventListener("pointerenter", on.hover);
+    node.addEventListener("click", on.pick);
+    return node;
+  };
+  var highlightOption = (container, focusOwner, uid, id) => {
+    const target = optionId(uid, id);
+    for (const child of Array.from(container.children)) {
+      if (child instanceof HTMLElement && child.classList.contains("oc-sdk-option")) {
+        child.dataset.active = child.id === target ? "true" : "false";
+      }
+    }
+    setAttr(focusOwner, "aria-activedescendant", id ? target : null);
+    container.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/popup.js
+  var placePopup = (popup, trigger) => {
+    const rect = trigger.getBoundingClientRect();
+    popup.style.minWidth = `${Math.round(rect.width)}px`;
+    popup.style.left = `${Math.round(rect.left)}px`;
+    popup.style.top = `${Math.round(rect.bottom + 4)}px`;
+    const height = popup.offsetHeight;
+    const roomBelow = window.innerHeight - rect.bottom - 8;
+    if (height > roomBelow && rect.top - 8 > roomBelow) {
+      popup.style.top = `${Math.max(8, Math.round(rect.top - 4 - height))}px`;
+    }
+    const overflow = rect.left + popup.offsetWidth - window.innerWidth + 8;
+    if (overflow > 0) {
+      popup.style.left = `${Math.max(8, Math.round(rect.left - overflow))}px`;
+    }
+  };
+  var openPopup = (host2, trigger, popup, close) => {
+    host2.append(popup);
+    placePopup(popup, trigger);
+    const stopOutside = onOutsideClick(host2, close);
+    const onResize = () => {
+      close();
+    };
+    const onScroll = (event) => {
+      if (event.target instanceof Node && popup.contains(event.target)) {
+        return;
+      }
+      close();
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      stopOutside();
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onScroll, true);
+      popup.remove();
+    };
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/select.js
+  var filterSelectOptions = (options, query) => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) {
+      return [...options];
+    }
+    return options.filter((option) => option.label.toLowerCase().includes(needle) || option.id.toLowerCase().includes(needle));
+  };
+  var selectCount = 0;
+  var mountSelect = (root2, initial) => {
+    ensureStyle(UI_CSS);
+    let props = initial;
+    const uid = `oc-sdk-select-${selectCount += 1}`;
+    const wrap = el("div", "oc-sdk oc-sdk-select");
+    const caption = el("span", "oc-sdk-field-label");
+    caption.id = `${uid}-label`;
+    const trigger = button("oc-sdk-trigger");
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.setAttribute("aria-labelledby", caption.id);
+    const value = el("span", "oc-sdk-trigger-value");
+    trigger.append(value, icon("chevron", 14, "oc-sdk-trigger-chevron"));
+    wrap.append(caption, trigger);
+    root2.append(wrap);
+    let query = "";
+    let activeId = null;
+    let closePopup = null;
+    const popup = el("div", "oc-sdk oc-sdk-popup");
+    const searchSlot = el("div", "oc-sdk-popup-search");
+    const search = el("input", "oc-sdk-input");
+    search.type = "text";
+    search.autocomplete = "off";
+    searchSlot.append(search);
+    const listbox = el("div");
+    listbox.setAttribute("role", "listbox");
+    listbox.tabIndex = -1;
+    popup.append(listbox);
+    const visible = () => filterSelectOptions(props.options, props.searchable ? query : "");
+    const focusOwner = () => props.searchable ? search : listbox;
+    const setActive = (id) => {
+      activeId = id;
+      highlightOption(listbox, focusOwner(), uid, id);
+    };
+    const paintOptions = () => {
+      clearNode(listbox);
+      const options = visible();
+      if (options.length === 0) {
+        const empty = el("div", "oc-sdk-popup-empty");
+        empty.textContent = "No matches";
+        listbox.append(empty);
+      }
+      for (const option of options) {
+        listbox.append(createOption(uid, "option", { ...option, selected: option.id === props.value }, {
+          hover: () => setActive(option.id),
+          pick: () => pick(option.id)
+        }));
+      }
+      setActive(options.some((option) => option.id === activeId) ? activeId : options[0]?.id ?? null);
+    };
+    const close = () => {
+      const dispose = closePopup;
+      closePopup = null;
+      dispose?.();
+      query = "";
+      search.value = "";
+      trigger.setAttribute("aria-expanded", "false");
+    };
+    const open = () => {
+      if (closePopup || props.disabled) {
+        return;
+      }
+      activeId = props.value;
+      search.placeholder = props.searchPlaceholder ?? "Search";
+      if (props.searchable)
+        popup.prepend(searchSlot);
+      else
+        searchSlot.remove();
+      paintOptions();
+      closePopup = openPopup(wrap, trigger, popup, close);
+      trigger.setAttribute("aria-expanded", "true");
+      focusOwner().focus();
+    };
+    const pick = (id) => {
+      close();
+      trigger.focus();
+      if (id !== props.value)
+        props.onChange(id);
+    };
+    const onTriggerClick = () => {
+      if (closePopup)
+        close();
+      else
+        open();
+    };
+    const onTriggerKey = (event) => {
+      if (!closePopup && navigationKey(event)) {
+        event.preventDefault();
+        open();
+      }
+    };
+    const onPopupKey = (event) => {
+      const step = navigationKey(event);
+      if (step) {
+        event.preventDefault();
+        setActive(moveListSelection(visible(), activeId, step));
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (activeId)
+          pick(activeId);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        trigger.focus();
+      } else if (props.searchable && event.target !== search && event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+        search.focus();
+      }
+    };
+    const onSearchInput = () => {
+      query = search.value;
+      paintOptions();
+    };
+    const onFocusOut = (event) => {
+      if (closePopup && !(event.relatedTarget instanceof Node && wrap.contains(event.relatedTarget)))
+        close();
+    };
+    const paint = () => {
+      setText(caption, props.label);
+      caption.hidden = !props.label;
+      const current = props.options.find((option) => option.id === props.value);
+      setText(value, current?.label ?? props.placeholder ?? "Select");
+      value.dataset.empty = current ? "false" : "true";
+      trigger.disabled = Boolean(props.disabled);
+      if (closePopup)
+        paintOptions();
+    };
+    trigger.addEventListener("click", onTriggerClick);
+    trigger.addEventListener("keydown", onTriggerKey);
+    popup.addEventListener("keydown", onPopupKey);
+    search.addEventListener("input", onSearchInput);
+    wrap.addEventListener("focusout", onFocusOut);
+    paint();
+    return {
+      update: (next) => {
+        props = { ...props, ...next };
+        paint();
+      },
+      dispose: () => {
+        close();
+        trigger.removeEventListener("click", onTriggerClick);
+        trigger.removeEventListener("keydown", onTriggerKey);
+        popup.removeEventListener("keydown", onPopupKey);
+        search.removeEventListener("input", onSearchInput);
+        wrap.removeEventListener("focusout", onFocusOut);
+        wrap.remove();
+      }
+    };
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/badge.js
+  var applyTone = (node, tone2) => {
+    setAttr(node, "data-tone", tone2 && tone2 !== "neutral" ? tone2 : null);
+  };
+  var mountBadge = (root2, initial) => {
+    ensureStyle(UI_CSS);
+    let props = initial;
+    const node = el("span", "oc-sdk oc-sdk-badge");
+    root2.append(node);
+    const paint = () => {
+      setText(node, props.label);
+      applyTone(node, props.tone);
+    };
+    paint();
+    return {
+      update: (next) => {
+        props = { ...props, ...next };
+        paint();
+      },
+      dispose: () => {
+        node.remove();
+      }
+    };
+  };
+
+  // node_modules/.pnpm/@openchamber+sdk@2.9.1/node_modules/@openchamber/sdk/dist/ui/text.js
+  var MARKDOWN_TOKEN = /(!?)\[([^[\]]*)\]\((https?:\/\/[^()\s]+)\)/g;
+  var isHttpUrl = (value) => {
+    try {
+      const url = new URL(value);
+      return url.protocol === "http:" || url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+  var splitTextMedia = (text) => {
+    const parts = [];
+    let last = 0;
+    for (const match of text.matchAll(MARKDOWN_TOKEN)) {
+      const index = match.index ?? 0;
+      if (index > last) {
+        parts.push({ kind: "text", text: text.slice(last, index) });
+      }
+      const marker = match[1] ?? "";
+      const label = (match[2] ?? "").trim();
+      const href = match[3] ?? "";
+      if (!isHttpUrl(href)) {
+        parts.push({ kind: "text", text: match[0] });
+      } else if (marker === "!") {
+        parts.push({ kind: "image", src: href, alt: label });
+      } else {
+        parts.push({ kind: "link", href, label: label || href });
+      }
+      last = index + match[0].length;
+    }
+    if (last < text.length) {
+      parts.push({ kind: "text", text: text.slice(last) });
+    }
+    return parts;
+  };
+  var mountText = (root2, initial) => {
+    ensureStyle(UI_CSS);
+    let props = initial;
+    const node = el("div", "oc-sdk oc-sdk-text");
+    root2.append(node);
+    const onClick = (event) => {
+      if (!(event.target instanceof HTMLAnchorElement) || !props.onOpenUrl) {
+        return;
+      }
+      event.preventDefault();
+      props.onOpenUrl(event.target.href);
+    };
+    const paint = () => {
+      clearNode(node);
+      for (const part of splitTextMedia(props.text)) {
+        if (part.kind === "text") {
+          node.append(document.createTextNode(part.text));
+        } else if (part.kind === "link") {
+          const link = el("a");
+          link.href = part.href;
+          link.rel = "noopener noreferrer";
+          link.target = "_blank";
+          link.textContent = part.label;
+          node.append(link);
+        } else {
+          const img = el("img");
+          img.src = part.src;
+          img.alt = part.alt;
+          img.loading = "lazy";
+          img.referrerPolicy = "no-referrer";
+          node.append(img);
+        }
+      }
+    };
+    node.addEventListener("click", onClick);
+    paint();
+    return {
+      update: (next) => {
+        props = { ...props, ...next };
+        paint();
+      },
+      dispose: () => {
+        node.removeEventListener("click", onClick);
+        node.remove();
+      }
+    };
+  };
+
   // src/persona.mjs
   var FORBIDDEN = /\b(shame|streak|sick|sickness|death|die|died|dead|kill)\b/i;
   var WATER = /* @__PURE__ */ new Set([1, 2, 3]);
@@ -2138,92 +2698,177 @@ ${card.traits.join("\n")}`;
 
   // panel/main.ts
   var host = connectHost();
-  var status = document.querySelector("#status");
-  var detail = document.querySelector("#detail");
-  var button2 = document.querySelector("#check");
-  if (!(status instanceof HTMLElement) || !(detail instanceof HTMLElement) || !(button2 instanceof HTMLButtonElement)) {
-    throw new Error("panel markup is missing");
-  }
-  var show = (line, extra = "") => {
-    status.textContent = line;
-    detail.textContent = extra;
-  };
-  var check = async () => {
-    button2.disabled = true;
-    show("Checking the service.");
-    try {
-      const health = await host.serviceRequest({ method: "GET", path: "/health" });
-      const state = await host.serviceStatus();
-      const ready = state.status === "ready" && health.status === 200;
-      show(ready ? "Service is ready." : `Service is ${state.status}.`, `HTTP ${health.status}`);
-    } catch (error) {
-      const text = error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error);
-      show("Service did not answer.", text);
-    } finally {
-      button2.disabled = false;
-    }
-  };
-  button2.addEventListener("click", () => {
-    void check();
-  });
-  var field2 = (id) => {
-    const node = document.querySelector(id);
-    if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement)) {
-      throw new Error(`missing ${id}`);
-    }
+  var root = document.querySelector("#root");
+  if (!(root instanceof HTMLElement)) throw new Error("missing root");
+  var mounted = false;
+  var kind = "pet";
+  var name = "";
+  var summary = "";
+  var traits = "";
+  var water = "off";
+  var focus = "off";
+  var slot = () => {
+    const node = document.createElement("div");
+    root.append(node);
     return node;
   };
-  var kind = field2("#kind");
-  var name = field2("#name");
-  var summary = field2("#summary");
-  var traits = field2("#traits");
-  var water = field2("#water");
-  var focus = field2("#focus");
-  var cardLine = document.querySelector("#card");
-  if (!(cardLine instanceof HTMLElement)) throw new Error("missing card");
-  var readFields = () => templateCard({
-    kind: kind.value,
-    name: name.value,
-    summary: summary.value,
-    traits: traits.value.split("\n"),
-    reminders: {
-      waterHours: Number(water.value),
-      focusMinutes: Number(focus.value)
-    }
-  });
-  var showCard = (card, source = "template") => {
-    cardLine.textContent = `${source}: ${card.summary}`;
-  };
-  var fill = (card) => {
-    kind.value = card.kind;
-    name.value = card.name;
-    summary.value = card.summary;
-    traits.value = card.traits.join("\n");
-    water.value = card.reminders.waterHours ? String(card.reminders.waterHours) : "";
-    focus.value = card.reminders.focusMinutes ? String(card.reminders.focusMinutes) : "";
-  };
-  var save = async (card, source) => {
-    await host.storage.set(personaKey, card);
-    showCard(card, source);
-  };
-  document.querySelector("#save")?.addEventListener("click", () => {
-    const defaults = readFields();
-    void save(defaults, "template").then(async () => {
-      const drafted = await draftCard(defaults, async (prompt) => (await host.generate({ prompt, maxOutputTokens: 400 })).text);
-      await save(drafted.card, drafted.source);
-    }).catch((error) => {
-      show(error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error));
-    });
-  });
-  var retakeTo = (wipe) => {
-    const next = retake(readFields(), wipe);
-    fill(next);
-    void save(next, "template");
-  };
-  document.querySelector("#keep")?.addEventListener("click", () => retakeTo(false));
-  document.querySelector("#wipe")?.addEventListener("click", () => retakeTo(true));
+  var errorText2 = (error) => error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error);
   host.onReady((ctx) => {
     applyHostReady(ctx, document.documentElement);
+    if (mounted) return;
+    mounted = true;
+    const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
+    const detail = mountText(slot(), { text: "" });
+    mountText(slot(), { text: "This panel edits. The service keeps files, the clock, and the floater." });
+    const checkBtn = mountButton(slot(), { label: "Check again", variant: "ghost", onClick: () => {
+      void check();
+    } });
+    const kindSelect = mountSelect(slot(), {
+      label: "Kind",
+      value: kind,
+      options: [
+        { id: "pet", label: "Pet", hint: "An animal" },
+        { id: "mate", label: "Mate", hint: "A person" }
+      ],
+      onChange: (next) => {
+        kind = next;
+        kindSelect.update({ value: kind });
+      }
+    });
+    mountText(slot(), { text: "A mate is a person. A pet is an animal. They, never it." });
+    const nameField = mountTextField(slot(), {
+      label: "Name",
+      value: name,
+      onChange: (value) => {
+        name = value;
+        nameField.update({ value: name });
+      }
+    });
+    const summaryField = mountTextField(slot(), {
+      label: "Sentence",
+      value: summary,
+      onChange: (value) => {
+        summary = value;
+        summaryField.update({ value: summary });
+      }
+    });
+    const traitsField = mountTextField(slot(), {
+      label: "Traits",
+      value: traits,
+      multiline: true,
+      rows: 4,
+      helper: "Traits describe them, never you.",
+      onChange: (value) => {
+        traits = value;
+        traitsField.update({ value: traits });
+      }
+    });
+    const waterSelect = mountSelect(slot(), {
+      label: "Water hours",
+      value: water,
+      options: [
+        { id: "off", label: "Off" },
+        { id: "1", label: "1" },
+        { id: "2", label: "2" },
+        { id: "3", label: "3" }
+      ],
+      onChange: (next) => {
+        water = next;
+        waterSelect.update({ value: water });
+      }
+    });
+    const focusSelect = mountSelect(slot(), {
+      label: "Focus minutes",
+      value: focus,
+      options: [
+        { id: "off", label: "Off" },
+        { id: "25", label: "25" },
+        { id: "50", label: "50" },
+        { id: "90", label: "90" }
+      ],
+      onChange: (next) => {
+        focus = next;
+        focusSelect.update({ value: focus });
+      }
+    });
+    const cardLine = mountText(slot(), { text: "" });
+    const saveBtn = mountButton(slot(), { label: "Save defaults", onClick: () => {
+      void saveDefaults();
+    } });
+    mountButton(slot(), { label: "Retake, keep reminders", variant: "outline", onClick: () => {
+      void retakeTo(false);
+    } });
+    mountButton(slot(), { label: "Retake, wipe reminders", variant: "destructive", onClick: () => {
+      void retakeTo(true);
+    } });
+    const readFields = () => templateCard({
+      kind,
+      name,
+      summary,
+      traits: traits.split("\n"),
+      reminders: {
+        waterHours: water === "off" ? void 0 : Number(water),
+        focusMinutes: focus === "off" ? void 0 : Number(focus)
+      }
+    });
+    const fill = (card) => {
+      kind = card.kind;
+      name = card.name;
+      summary = card.summary;
+      traits = card.traits.join("\n");
+      water = card.reminders.waterHours ? String(card.reminders.waterHours) : "off";
+      focus = card.reminders.focusMinutes ? String(card.reminders.focusMinutes) : "off";
+      kindSelect.update({ value: kind });
+      nameField.update({ value: name });
+      summaryField.update({ value: summary });
+      traitsField.update({ value: traits });
+      waterSelect.update({ value: water });
+      focusSelect.update({ value: focus });
+    };
+    const showCard = (line) => {
+      cardLine.update({ text: line });
+    };
+    async function check() {
+      checkBtn.update({ disabled: true });
+      badge.update({ label: "Checking the service.", tone: "neutral" });
+      try {
+        const health = await host.serviceRequest({ method: "GET", path: "/health" });
+        const state = await host.serviceStatus();
+        const ready = state.status === "ready" && health.status === 200;
+        badge.update({
+          label: ready ? "Service is ready." : `Service is ${state.status}.`,
+          tone: ready ? "success" : "warning"
+        });
+        detail.update({ text: `HTTP ${health.status}` });
+      } catch (error) {
+        badge.update({ label: "Service did not answer.", tone: "error" });
+        detail.update({ text: errorText2(error) });
+      } finally {
+        checkBtn.update({ disabled: false });
+      }
+    }
+    async function saveDefaults() {
+      const defaults = readFields();
+      saveBtn.update({ loading: true });
+      try {
+        await host.storage.set(personaKey, defaults);
+        showCard(`template: ${defaults.summary}`);
+        const drafted = await draftCard(defaults, async (prompt) => (await host.generate({ prompt, maxOutputTokens: 400 })).text);
+        await host.storage.set(personaKey, drafted.card);
+        fill(drafted.card);
+        showCard(`${drafted.source}: ${drafted.card.summary}`);
+      } catch (error) {
+        detail.update({ text: errorText2(error) });
+      } finally {
+        saveBtn.update({ loading: false });
+      }
+    }
+    async function retakeTo(wipe) {
+      const next = retake(readFields(), wipe);
+      fill(next);
+      await host.storage.set(personaKey, next);
+      showCard(`template: ${next.summary}`);
+    }
     void check();
     void host.storage.get(personaKey).then((stored) => {
       if (stored && typeof stored === "object") fill(templateCard(stored));

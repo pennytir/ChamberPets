@@ -1,109 +1,189 @@
 // Copyright (c) 2026 Penelope Rose. MIT License.
 
 import { connectHost, HostRequestError } from "@openchamber/sdk";
-import { applyHostReady } from "@openchamber/sdk/ui";
+import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 
 const host = connectHost();
-const status = document.querySelector("#status");
-const detail = document.querySelector("#detail");
-const button = document.querySelector("#check");
-if (!(status instanceof HTMLElement) || !(detail instanceof HTMLElement) || !(button instanceof HTMLButtonElement)) {
-  throw new Error("panel markup is missing");
-}
+const root = document.querySelector("#root");
+if (!(root instanceof HTMLElement)) throw new Error("missing root");
 
-const show = (line: string, extra = ""): void => {
-  status.textContent = line;
-  detail.textContent = extra;
-};
+let mounted = false;
+let kind = "pet";
+let name = "";
+let summary = "";
+let traits = "";
+let water = "off";
+let focus = "off";
 
-const check = async (): Promise<void> => {
-  button.disabled = true;
-  show("Checking the service.");
-  try {
-    const health = await host.serviceRequest({ method: "GET", path: "/health" });
-    const state = await host.serviceStatus();
-    const ready = state.status === "ready" && health.status === 200;
-    show(ready ? "Service is ready." : `Service is ${state.status}.`, `HTTP ${health.status}`);
-  } catch (error) {
-    const text = error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error);
-    show("Service did not answer.", text);
-  } finally {
-    button.disabled = false;
-  }
-};
-
-button.addEventListener("click", () => {
-  void check();
-});
-
-const field = (id: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => {
-  const node = document.querySelector(id);
-  if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement)) {
-    throw new Error(`missing ${id}`);
-  }
+const slot = (): HTMLElement => {
+  const node = document.createElement("div");
+  root.append(node);
   return node;
 };
 
-const kind = field("#kind");
-const name = field("#name");
-const summary = field("#summary");
-const traits = field("#traits");
-const water = field("#water");
-const focus = field("#focus");
-const cardLine = document.querySelector("#card");
-if (!(cardLine instanceof HTMLElement)) throw new Error("missing card");
-
-const readFields = () => templateCard({
-  kind: kind.value,
-  name: name.value,
-  summary: summary.value,
-  traits: traits.value.split("\n"),
-  reminders: {
-    waterHours: Number(water.value),
-    focusMinutes: Number(focus.value),
-  },
-});
-
-const showCard = (card: { summary: string; source?: string }, source = "template"): void => {
-  cardLine.textContent = `${source}: ${card.summary}`;
-};
-
-const fill = (card: ReturnType<typeof templateCard>): void => {
-  kind.value = card.kind;
-  name.value = card.name;
-  summary.value = card.summary;
-  traits.value = card.traits.join("\n");
-  water.value = card.reminders.waterHours ? String(card.reminders.waterHours) : "";
-  focus.value = card.reminders.focusMinutes ? String(card.reminders.focusMinutes) : "";
-};
-
-const save = async (card: ReturnType<typeof templateCard>, source: string): Promise<void> => {
-  await host.storage.set(personaKey, card);
-  showCard(card, source);
-};
-
-document.querySelector("#save")?.addEventListener("click", () => {
-  const defaults = readFields();
-  void save(defaults, "template").then(async () => {
-    const drafted = await draftCard(defaults, async (prompt) => (await host.generate({ prompt, maxOutputTokens: 400 })).text);
-    await save(drafted.card, drafted.source);
-  }).catch((error: unknown) => {
-    show(error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error));
-  });
-});
-
-const retakeTo = (wipe: boolean): void => {
-  const next = retake(readFields(), wipe);
-  fill(next);
-  void save(next, "template");
-};
-
-document.querySelector("#keep")?.addEventListener("click", () => retakeTo(false));
-document.querySelector("#wipe")?.addEventListener("click", () => retakeTo(true));
+const errorText = (error: unknown): string => (
+  error instanceof HostRequestError ? `${error.code}: ${error.message}` : String(error)
+);
 
 host.onReady((ctx) => {
   applyHostReady(ctx, document.documentElement);
+  if (mounted) return;
+  mounted = true;
+
+  const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
+  const detail = mountText(slot(), { text: "" });
+  mountText(slot(), { text: "This panel edits. The service keeps files, the clock, and the floater." });
+  const checkBtn = mountButton(slot(), { label: "Check again", variant: "ghost", onClick: () => { void check(); } });
+
+  const kindSelect = mountSelect(slot(), {
+    label: "Kind",
+    value: kind,
+    options: [
+      { id: "pet", label: "Pet", hint: "An animal" },
+      { id: "mate", label: "Mate", hint: "A person" },
+    ],
+    onChange: (next) => {
+      kind = next;
+      kindSelect.update({ value: kind });
+    },
+  });
+  mountText(slot(), { text: "A mate is a person. A pet is an animal. They, never it." });
+
+  const nameField = mountTextField(slot(), {
+    label: "Name",
+    value: name,
+    onChange: (value) => {
+      name = value;
+      nameField.update({ value: name });
+    },
+  });
+  const summaryField = mountTextField(slot(), {
+    label: "Sentence",
+    value: summary,
+    onChange: (value) => {
+      summary = value;
+      summaryField.update({ value: summary });
+    },
+  });
+  const traitsField = mountTextField(slot(), {
+    label: "Traits",
+    value: traits,
+    multiline: true,
+    rows: 4,
+    helper: "Traits describe them, never you.",
+    onChange: (value) => {
+      traits = value;
+      traitsField.update({ value: traits });
+    },
+  });
+  const waterSelect = mountSelect(slot(), {
+    label: "Water hours",
+    value: water,
+    options: [
+      { id: "off", label: "Off" },
+      { id: "1", label: "1" },
+      { id: "2", label: "2" },
+      { id: "3", label: "3" },
+    ],
+    onChange: (next) => {
+      water = next;
+      waterSelect.update({ value: water });
+    },
+  });
+  const focusSelect = mountSelect(slot(), {
+    label: "Focus minutes",
+    value: focus,
+    options: [
+      { id: "off", label: "Off" },
+      { id: "25", label: "25" },
+      { id: "50", label: "50" },
+      { id: "90", label: "90" },
+    ],
+    onChange: (next) => {
+      focus = next;
+      focusSelect.update({ value: focus });
+    },
+  });
+  const cardLine = mountText(slot(), { text: "" });
+  const saveBtn = mountButton(slot(), { label: "Save defaults", onClick: () => { void saveDefaults(); } });
+  mountButton(slot(), { label: "Retake, keep reminders", variant: "outline", onClick: () => { void retakeTo(false); } });
+  mountButton(slot(), { label: "Retake, wipe reminders", variant: "destructive", onClick: () => { void retakeTo(true); } });
+
+  const readFields = () => templateCard({
+    kind,
+    name,
+    summary,
+    traits: traits.split("\n"),
+    reminders: {
+      waterHours: water === "off" ? undefined : Number(water),
+      focusMinutes: focus === "off" ? undefined : Number(focus),
+    },
+  });
+
+  const fill = (card: ReturnType<typeof templateCard>): void => {
+    kind = card.kind;
+    name = card.name;
+    summary = card.summary;
+    traits = card.traits.join("\n");
+    water = card.reminders.waterHours ? String(card.reminders.waterHours) : "off";
+    focus = card.reminders.focusMinutes ? String(card.reminders.focusMinutes) : "off";
+    kindSelect.update({ value: kind });
+    nameField.update({ value: name });
+    summaryField.update({ value: summary });
+    traitsField.update({ value: traits });
+    waterSelect.update({ value: water });
+    focusSelect.update({ value: focus });
+  };
+
+  const showCard = (line: string): void => {
+    cardLine.update({ text: line });
+  };
+
+  async function check(): Promise<void> {
+    checkBtn.update({ disabled: true });
+    badge.update({ label: "Checking the service.", tone: "neutral" });
+    try {
+      const health = await host.serviceRequest({ method: "GET", path: "/health" });
+      const state = await host.serviceStatus();
+      const ready = state.status === "ready" && health.status === 200;
+      badge.update({
+        label: ready ? "Service is ready." : `Service is ${state.status}.`,
+        tone: ready ? "success" : "warning",
+      });
+      detail.update({ text: `HTTP ${health.status}` });
+    } catch (error) {
+      badge.update({ label: "Service did not answer.", tone: "error" });
+      detail.update({ text: errorText(error) });
+    } finally {
+      checkBtn.update({ disabled: false });
+    }
+  }
+
+  async function saveDefaults(): Promise<void> {
+    const defaults = readFields();
+    saveBtn.update({ loading: true });
+    try {
+      await host.storage.set(personaKey, defaults);
+      showCard(`template: ${defaults.summary}`);
+      const drafted = await draftCard(defaults, async (prompt) => (await host.generate({ prompt, maxOutputTokens: 400 })).text);
+      await host.storage.set(personaKey, drafted.card);
+      fill(drafted.card);
+      showCard(`${drafted.source}: ${drafted.card.summary}`);
+    } catch (error) {
+      detail.update({ text: errorText(error) });
+    } finally {
+      saveBtn.update({ loading: false });
+    }
+  }
+
+  async function retakeTo(wipe: boolean): Promise<void> {
+    const next = retake(readFields(), wipe);
+    fill(next);
+    await host.storage.set(personaKey, next);
+    showCard(`template: ${next.summary}`);
+  }
+
   void check();
   void host.storage.get(personaKey).then((stored) => {
     if (stored && typeof stored === "object") fill(templateCard(stored));

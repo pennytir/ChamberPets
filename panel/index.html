@@ -3,37 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <title>ChamberPets</title>
-    <style>
-      html, body { margin: 0; height: 100%; background: var(--oc-bg, #f6f3ee); color: var(--oc-fg, #1c1917); }
-      body { font: 0.875rem/1.45 var(--oc-font, ui-sans-serif, system-ui, sans-serif); }
-      #root { box-sizing: border-box; min-height: 100%; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-      h1 { margin: 0; font-size: 1rem; font-weight: 650; }
-      p { margin: 0; color: var(--oc-muted, #57534e); }
-      #status { color: var(--oc-fg, #1c1917); }
-      button { align-self: flex-start; border: 1px solid var(--oc-border, #d6d3d1); background: var(--oc-elevated, #fff); color: inherit; border-radius: var(--oc-radius, 8px); padding: 6px 10px; font: inherit; }
-      button:disabled { opacity: 0.6; }
-    </style>
   </head>
   <body>
-    <div id="root">
-      <h1>ChamberPets</h1>
-      <p>This panel edits. The service keeps files, the clock, and the floater.</p>
-      <p id="status">Checking the service.</p>
-      <p id="detail"></p>
-      <button id="check" type="button">Check again</button>
-      <h2>Persona</h2>
-      <p>Quiz questions are not shipped. These fields are the defaults. Traits describe them.</p>
-      <label>Kind <select id="kind"><option value="pet">Pet</option><option value="mate">Mate</option></select></label>
-      <label>Name <input id="name" maxlength="60" /></label>
-      <label>Sentence <input id="summary" maxlength="280" /></label>
-      <label>Traits <textarea id="traits" rows="4"></textarea></label>
-      <label>Water hours <select id="water"><option value="">Off</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-      <label>Focus minutes <select id="focus"><option value="">Off</option><option value="25">25</option><option value="50">50</option><option value="90">90</option></select></label>
-      <p id="card"></p>
-      <button id="save" type="button">Save defaults</button>
-      <button id="keep" type="button">Retake, keep reminders</button>
-      <button id="wipe" type="button">Retake, wipe reminders</button>
-    </div>
+    <div id="root"></div>
     <script src="main.js"></script>
   </body>
 </html>
