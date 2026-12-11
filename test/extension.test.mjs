@@ -58,6 +58,29 @@ test("health answers only a bearer on loopback", async () => {
   await once(server, "close");
 });
 
+test("speak hands bounded text to the speaker and refuses long text", async () => {
+  const said = [];
+  const server = startHealthService({
+    port: 0,
+    token: "speak-token",
+    speakImpl: async (text) => { said.push(text); },
+  });
+  await once(server, "listening");
+  const port = server.address().port;
+  const headers = { authorization: "Bearer speak-token", "content-type": "application/json" };
+  const denied = await fetch(`http://127.0.0.1:${port}/speak`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+  assert.equal(denied.status, 401);
+  const ok = await fetch(`http://127.0.0.1:${port}/speak`, { method: "POST", headers, body: JSON.stringify({ text: "hello" }) });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(said, ["hello"]);
+  const long = await fetch(`http://127.0.0.1:${port}/speak`, { method: "POST", headers, body: JSON.stringify({ text: "x".repeat(501) }) });
+  assert.equal(long.status, 400);
+  const stop = await fetch(`http://127.0.0.1:${port}/speak/stop`, { method: "POST", headers });
+  assert.equal(stop.status, 200);
+  server.close();
+  await once(server, "close");
+});
+
 test("the host entry answers /health", async () => {
   const port = await freePort();
   const token = "entry-token";

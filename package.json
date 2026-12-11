@@ -1,6 +1,6 @@
 {
   "name": "chamberpets",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -34,7 +34,7 @@
       "service": {
         "entry": "service/main.js",
         "runtime": "host",
-        "permissions": { "exec": ["git"] }
+        "permissions": { "exec": ["git", "say"] }
       }
     }
   },

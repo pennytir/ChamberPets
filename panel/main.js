@@ -3164,6 +3164,33 @@ ${card.traits.join("\n")}`;
         void host.compose({ text: replyText, mode: "replace" });
       }
     });
+    let speakingNow = false;
+    const speakBtn = mountButton(slot(), {
+      label: "Speak reply",
+      variant: "outline",
+      onClick: () => {
+        void (async () => {
+          if (speakingNow) {
+            await host.serviceRequest({ method: "POST", path: "/speak/stop" });
+            speakingNow = false;
+            speakBtn.update({ label: "Speak reply" });
+            return;
+          }
+          if (!replyText) {
+            detail.update({ text: "Ask first. Then they can say the reply." });
+            return;
+          }
+          const result = await host.serviceRequest({
+            method: "POST",
+            path: "/speak",
+            body: JSON.stringify({ text: replyText.slice(0, 500) })
+          });
+          if (result.status !== 200) throw new Error(`say ${result.status}`);
+          speakingNow = true;
+          speakBtn.update({ label: "Stop speaking" });
+        })().catch((error) => detail.update({ text: errorText2(error) }));
+      }
+    });
     async function ask() {
       const text = question.trim();
       if (!text) return;
@@ -3205,7 +3232,7 @@ ${card.traits.join("\n")}`;
           if (!excerpt) throw new Error("docs did not answer");
         }
         const drafted = await host.generate({
-          system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting. Voice stays off.",
+          system: "You are the pet. Use they, never it. Recommend only from the docs excerpt. If the excerpt lacks the step, say you do not know. Do not invent a setting.",
           prompt: `${hits ? `Project knowledge:
 ${hits}
 ` : ""}${excerpt ? `Docs ${url}
