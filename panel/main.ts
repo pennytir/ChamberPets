@@ -2,6 +2,7 @@
 
 import { connectHost, HostRequestError } from "@openchamber/sdk";
 import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
+import { contextLine, contextNotice } from "../src/context.mjs";
 import { docUrl, docPathFor, localReply, shouldCheckDocs } from "../src/guide.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
 
@@ -250,6 +251,43 @@ host.onReady((ctx) => {
       askBtn.update({ loading: false });
     }
   }
+
+  let lastNotice: string | null = null;
+  host.onSession((session) => {
+    const notice = contextNotice(session?.context?.tokens, session?.context?.limit);
+    if (notice === lastNotice) return;
+    lastNotice = notice;
+    const line = contextLine(notice);
+    if (!line) return;
+    badge.update({ label: line, tone: notice === "red" ? "error" : "warning" });
+    void host.toast({ kind: notice === "red" ? "error" : "info", message: line });
+  });
+
+  mountButton(slot(), {
+    label: "Ask for other avenues",
+    variant: "outline",
+    onClick: () => {
+      void (async () => {
+        const prompt = question.trim() || "Explore other avenues for this task.";
+        const drafted = await host.generate({
+          system: "Use they. Draft three short avenues. Do not pick a model. Tell the person to open Run on several models.",
+          prompt,
+          maxOutputTokens: 300,
+        });
+        await host.compose({
+          text: `Run on several models, from the composer picker.\n${drafted.text}`,
+          mode: "replace",
+        });
+      })().catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Open walkthrough",
+    variant: "ghost",
+    onClick: () => {
+      void host.openWalkthrough({ base: "main" }).catch((error: unknown) => detail.update({ text: errorText(error) }));
+    },
+  });
 
   void check();
   void host.storage.get(personaKey).then((stored) => {

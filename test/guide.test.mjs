@@ -14,6 +14,14 @@ test("a host mention checks docs before a reply", async () => {
   assert.match(guide.excerpt, /Use Settings/);
 });
 
+test("context beats a bare agent mention", async () => {
+  const guide = await readGuide("the agent context is getting full", async (url) => {
+    assert.equal(url, "https://docs.openchamber.dev/context/");
+    return { ok: true, text: async () => "yellow around three-quarters" };
+  });
+  assert.equal(guide.path, "/context/");
+});
+
 test("mcp still comes from the mcp page", async () => {
   const guide = await readGuide("add an mcp server for the agent", async (url) => {
     assert.equal(url, "https://docs.openchamber.dev/mcp/");

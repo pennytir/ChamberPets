@@ -1,6 +1,6 @@
 {
   "name": "chamberpets",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "esbuild panel/main.ts --bundle --format=iife --platform=browser --target=es2022 --outfile=panel/main.js",
-    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs test/extension.test.mjs test/persona.test.mjs test/guide.test.mjs"
+    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs test/extension.test.mjs test/persona.test.mjs test/guide.test.mjs test/context.test.mjs"
   },
   "openchamber": {
     "apiVersion": 1,

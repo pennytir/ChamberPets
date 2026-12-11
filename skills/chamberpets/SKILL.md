@@ -5,4 +5,6 @@ description: Use when OpenChamber, a harness, or an agent is mentioned, or when 
 
 When OpenChamber, a harness, or an agent is mentioned, read https://docs.openchamber.dev/ before you recommend or run a step. Do not invent a setting. If the page does not say the step, say so.
 
+Context turns yellow around three-quarters full and red when nearly full. A fresh session is the documented next step. Multi-run is Run on several models in the composer, or Run in parallel in the command palette. The pet does not pick the model. Permission modes are Ask every time, Safety net, and Accept everything. A walkthrough stop is a reading mark, not a verdict. The user presses Generate walkthrough.
+
 A person companion is a mate. An animal companion is a pet. Both use they. The panel cannot start the floater. Voice stays off until the host can speak.

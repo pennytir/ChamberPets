@@ -3,6 +3,14 @@
 export const DOC_ORIGIN = "https://docs.openchamber.dev";
 
 const PAGES = [
+  ["multi-run", "/multi-run/"],
+  ["parallel", "/multi-run/"],
+  ["walkthrough", "/walkthrough/"],
+  ["permission", "/permissions/"],
+  ["routing", "/auto-model-routing/"],
+  ["context", "/context/"],
+  ["in work", "/sessions-in-work/"],
+  ["chats", "/chats/"],
   ["mcp", "/mcp/"],
   ["catalog", "/skills-catalog/"],
   ["skill", "/skills/"],

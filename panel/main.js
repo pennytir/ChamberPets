@@ -2623,9 +2623,31 @@ ${GUEST_UI_LOOK_CSS}`;
     };
   };
 
+  // src/context.mjs
+  var contextNotice = (tokens, limit) => {
+    if (!Number.isFinite(tokens) || !Number.isFinite(limit) || limit <= 0) return null;
+    const used = tokens / limit;
+    if (used >= 0.9) return "red";
+    if (used >= 0.75) return "yellow";
+    return null;
+  };
+  var contextLine = (notice) => {
+    if (notice === "red") return "Context is nearly full. Start a fresh session.";
+    if (notice === "yellow") return "Context is getting full.";
+    return "";
+  };
+
   // src/guide.mjs
   var DOC_ORIGIN = "https://docs.openchamber.dev";
   var PAGES = [
+    ["multi-run", "/multi-run/"],
+    ["parallel", "/multi-run/"],
+    ["walkthrough", "/walkthrough/"],
+    ["permission", "/permissions/"],
+    ["routing", "/auto-model-routing/"],
+    ["context", "/context/"],
+    ["in work", "/sessions-in-work/"],
+    ["chats", "/chats/"],
     ["mcp", "/mcp/"],
     ["catalog", "/skills-catalog/"],
     ["skill", "/skills/"],
@@ -2976,6 +2998,42 @@ Question: ${text}` : text,
         askBtn.update({ loading: false });
       }
     }
+    let lastNotice = null;
+    host.onSession((session) => {
+      const notice = contextNotice(session?.context?.tokens, session?.context?.limit);
+      if (notice === lastNotice) return;
+      lastNotice = notice;
+      const line = contextLine(notice);
+      if (!line) return;
+      badge.update({ label: line, tone: notice === "red" ? "error" : "warning" });
+      void host.toast({ kind: notice === "red" ? "error" : "info", message: line });
+    });
+    mountButton(slot(), {
+      label: "Ask for other avenues",
+      variant: "outline",
+      onClick: () => {
+        void (async () => {
+          const prompt = question.trim() || "Explore other avenues for this task.";
+          const drafted = await host.generate({
+            system: "Use they. Draft three short avenues. Do not pick a model. Tell the person to open Run on several models.",
+            prompt,
+            maxOutputTokens: 300
+          });
+          await host.compose({
+            text: `Run on several models, from the composer picker.
+${drafted.text}`,
+            mode: "replace"
+          });
+        })().catch((error) => detail.update({ text: errorText2(error) }));
+      }
+    });
+    mountButton(slot(), {
+      label: "Open walkthrough",
+      variant: "ghost",
+      onClick: () => {
+        void host.openWalkthrough({ base: "main" }).catch((error) => detail.update({ text: errorText2(error) }));
+      }
+    });
     void check();
     void host.storage.get(personaKey).then((stored) => {
       if (stored && typeof stored === "object") fill(templateCard(stored));
