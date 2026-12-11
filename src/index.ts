@@ -89,6 +89,23 @@ export type PetModalState = {
 
 export const visiblePets = (layer: PetLayer): readonly PetSpec[] => layer.pets;
 
+export const PANEL_PROCESS = "panel";
+export const PET_PROCESS = "pet";
+
+export const petIsolated = (panelPid: number, petPid: number): boolean =>
+  Number.isInteger(panelPid) &&
+  Number.isInteger(petPid) &&
+  panelPid > 0 &&
+  petPid > 0 &&
+  panelPid !== petPid;
+
+export const petLaunch = (facePath: string, spec: PetSpec): readonly string[] => [
+  "chamberpets-pet",
+  facePath,
+  String(clampPetSize(spec.size ?? PET_SIZE_DEFAULT)),
+  spec.title ?? "Pet",
+];
+
 export const popOut = (state: PetModalState): PetModalState => ({
   open: true,
   panelOpen: false,
