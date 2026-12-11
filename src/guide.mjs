@@ -13,6 +13,8 @@ const PAGES = [
   ["chats", "/chats/"],
   ["goal", "/session-goals/"],
   ["knowledge", "/notes-todos-plans/"],
+  ["notes", "/notes-todos-plans/"],
+  ["project", "/projects/"],
   ["git", "/git/"],
   ["mcp", "/mcp/"],
   ["catalog", "/skills-catalog/"],

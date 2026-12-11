@@ -1,10 +1,18 @@
 // Copyright (c) 2026 Penelope Rose. MIT License.
 
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const TEXT = /\.(md|txt|ts|js|mjs|json|swift|py|html)$/i;
+
+export const indexPath = (dataDir, directory) => {
+  const root = projectDir(directory);
+  if (!root) return join(dataDir, "knowledge.json");
+  const hash = createHash("sha1").update(root).digest("hex").slice(0, 12);
+  return join(dataDir, `knowledge-${hash}.json`);
+};
 
 export const projectDir = (value) => {
   if (typeof value !== "string" || !value.startsWith("/") || value.includes("\0") || value.split("/").includes("..")) return null;
@@ -50,7 +58,7 @@ export const refreshIndex = async (directory, dataDir, git = run) => {
   };
   if (dataDir) {
     await mkdir(dataDir, { recursive: true });
-    const path = join(dataDir, "knowledge.json");
+    const path = indexPath(dataDir, root);
     const temp = `${path}.tmp`;
     await writeFile(temp, JSON.stringify(index));
     await rename(temp, path);
@@ -58,9 +66,9 @@ export const refreshIndex = async (directory, dataDir, git = run) => {
   return index;
 };
 
-export const readIndex = async (dataDir) => {
+export const readIndex = async (dataDir, directory = "") => {
   if (!dataDir) return null;
-  const path = join(dataDir, "knowledge.json");
+  const path = indexPath(dataDir, directory);
   try {
     return JSON.parse(await readFile(path, "utf8"));
   } catch (error) {

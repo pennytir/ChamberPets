@@ -1,6 +1,6 @@
 {
   "name": "chamberpets",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "esbuild panel/main.ts --bundle --format=iife --platform=browser --target=es2022 --outfile=panel/main.js",
-    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs test/extension.test.mjs test/persona.test.mjs test/guide.test.mjs test/context.test.mjs test/knowledge.test.mjs test/goal.test.mjs"
+    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs test/extension.test.mjs test/persona.test.mjs test/guide.test.mjs test/context.test.mjs test/knowledge.test.mjs test/goal.test.mjs test/projects.test.mjs"
   },
   "openchamber": {
     "apiVersion": 1,
@@ -28,7 +28,8 @@
       "capabilities": [
         "prompt",
         "files",
-        "model"
+        "model",
+        "sessions"
       ],
       "service": {
         "entry": "service/main.js",

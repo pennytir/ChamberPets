@@ -30,7 +30,7 @@ test("the extension asks for prompt, files, and a service", () => {
   assert.equal(contributes.service.runtime, "host");
   assert.equal(contributes.pet, undefined);
   assert.equal(contributes.skills, "skills");
-  assert.deepEqual(requestedCapabilities(contributes), ["prompt", "files", "model", "service", "skills"]);
+  assert.deepEqual(requestedCapabilities(contributes), ["prompt", "files", "model", "sessions", "service", "skills"]);
 });
 
 test("the panel does not reach localhost", () => {

@@ -2650,6 +2650,8 @@ ${GUEST_UI_LOOK_CSS}`;
     ["chats", "/chats/"],
     ["goal", "/session-goals/"],
     ["knowledge", "/notes-todos-plans/"],
+    ["notes", "/notes-todos-plans/"],
+    ["project", "/projects/"],
     ["git", "/git/"],
     ["mcp", "/mcp/"],
     ["catalog", "/skills-catalog/"],
@@ -2767,6 +2769,25 @@ ${card.traits.join("\n")}`;
     return { card: template, source: "template" };
   };
 
+  // src/projects.mjs
+  var activeProject = (projects, directory) => (projects ?? []).find((project) => project.directory === directory) ?? null;
+  var mentionedProject = (text, projects) => {
+    const lower = String(text).toLowerCase();
+    const named = (projects ?? []).filter((project) => project.name && lower.includes(project.name.toLowerCase())).sort((left, right) => right.name.length - left.name.length);
+    return named[0] ?? null;
+  };
+  var otherProject = (text, projects, directory) => {
+    const found = mentionedProject(text, projects);
+    return found && found.directory !== directory ? found : null;
+  };
+  var switchLine = (project) => `That is ${project.name}. Pick ${project.name} in the sidebar to switch. Sessions, git, and notes follow the open project.`;
+  var projectsLine = (projects, directory) => {
+    const active2 = activeProject(projects, directory);
+    if (!active2) return "No project is open.";
+    const names = (projects ?? []).map((project) => project.name).join(", ");
+    return `Open project: ${active2.name}. Projects: ${names}.`;
+  };
+
   // panel/main.ts
   var host = connectHost();
   var root = document.querySelector("#root");
@@ -2778,6 +2799,9 @@ ${card.traits.join("\n")}`;
   var workingWith = "";
   var draftedGoal = "";
   var goalNote = null;
+  var knownProjects = [];
+  var draftedNote = "";
+  var noteText = "";
   var refreshGoal = async () => {
     if (!goalNote) return;
     if (!sessionId) {
@@ -2814,6 +2838,24 @@ ${card.traits.join("\n")}`;
     mounted = true;
     const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
     const detail = mountText(slot(), { text: "" });
+    const projectsNote = mountText(slot(), { text: "No project is open." });
+    function paintProjects() {
+      projectsNote.update({ text: projectsLine(knownProjects, projectDirectory) });
+    }
+    host.onDirectory((directory) => {
+      projectDirectory = directory;
+      paintProjects();
+    });
+    void host.onProjects((snapshot) => {
+      if (snapshot.state !== "ready") return;
+      knownProjects = snapshot.projects;
+      paintProjects();
+    }).catch(() => void 0);
+    void host.listProjects().then((snapshot) => {
+      if (snapshot.state !== "ready") return;
+      knownProjects = snapshot.projects;
+      paintProjects();
+    }).catch(() => void 0);
     goalNote = mountText(slot(), { text: "What is the goal? What are they working with?" });
     const goalField = mountTextField(slot(), {
       label: "Goal",
@@ -3051,6 +3093,14 @@ ${card.traits.join("\n")}`;
     async function ask() {
       const text = question.trim();
       if (!text) return;
+      const other = otherProject(text, knownProjects, projectDirectory);
+      if (other) {
+        replyText = switchLine(other);
+        reply.update({ text: replyText });
+        openBtn.update({ disabled: false });
+        chatBtn.update({ disabled: false });
+        return;
+      }
       const local = localReply(text);
       if (local) {
         replyText = local;
@@ -3068,7 +3118,7 @@ ${card.traits.join("\n")}`;
           const found = await host.serviceRequest({
             method: "GET",
             path: "/knowledge/search",
-            query: { q: text.slice(0, 200) }
+            query: { q: text.slice(0, 200), d: projectDirectory ?? "" }
           });
           const parsed = JSON.parse(found.body);
           hits = (parsed.hits ?? []).map((hit) => `${hit.source}: ${hit.text}`).join("\n").slice(0, 4e3);
@@ -3099,6 +3149,63 @@ ${excerpt}
         askBtn.update({ loading: false });
       }
     }
+    const noteField = mountTextField(slot(), {
+      label: "Note",
+      value: noteText,
+      multiline: true,
+      rows: 2,
+      helper: "The agent saves notes and plans with the Project knowledge tool.",
+      onChange: (value) => {
+        noteText = value;
+        noteField.update({ value: noteText });
+      }
+    });
+    const noteLine = mountText(slot(), { text: "" });
+    mountButton(slot(), {
+      label: "Put note in chat",
+      variant: "outline",
+      onClick: () => {
+        const text = noteText.trim() || draftedNote;
+        if (!text) {
+          noteLine.update({ text: "Write a note first." });
+          return;
+        }
+        void host.compose({
+          text: `Save this in Project knowledge for the open project: ${text}`,
+          mode: "replace"
+        }).catch((error) => noteLine.update({ text: errorText2(error) }));
+      }
+    });
+    mountButton(slot(), {
+      label: "Update plan steps in chat",
+      variant: "ghost",
+      onClick: () => {
+        void host.compose({
+          text: "Update the open plan in Project knowledge: tick the ## Steps items that are done and note what remains.",
+          mode: "replace"
+        }).catch((error) => noteLine.update({ text: errorText2(error) }));
+      }
+    });
+    async function draftNote() {
+      if (!sessionId || draftedGoal.length < 8) return;
+      const saved = await host.storage.get(goalKey).catch(() => void 0);
+      if (saved !== sessionId) return;
+      const drafted = await host.generate({
+        system: "Write one short note line for Project knowledge. Use they. No chat text.",
+        prompt: `Goal: ${draftedGoal}
+Working with: ${workingWith}
+Turn finished. Draft the progress note.`,
+        maxOutputTokens: 120
+      }).catch(() => null);
+      if (!drafted) return;
+      draftedNote = drafted.text.trim();
+      noteLine.update({ text: draftedNote });
+      void host.toast({ kind: "info", message: "Note drafted. Put it in chat to save it in Project knowledge." });
+    }
+    host.onSessionLifecycle((event) => {
+      if (event.phase !== "completed") return;
+      void draftNote();
+    });
     let lastNotice = null;
     host.onSession((session) => {
       const notice = contextNotice(session?.context?.tokens, session?.context?.limit);

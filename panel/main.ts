@@ -6,6 +6,7 @@ import { contextLine, contextNotice } from "../src/context.mjs";
 import { docUrl, docPathFor, localReply, shouldCheckDocs } from "../src/guide.mjs";
 import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
 import { draftCard, personaKey, retake, templateCard } from "../src/persona.mjs";
+import { otherProject, projectsLine, switchLine } from "../src/projects.mjs";
 
 const host = connectHost();
 const root = document.querySelector("#root");
@@ -18,6 +19,9 @@ let goalText = "";
 let workingWith = "";
 let draftedGoal = "";
 let goalNote: { update: (props: { text: string }) => void } | null = null;
+let knownProjects: Array<{ id: string; name: string; directory: string }> = [];
+let draftedNote = "";
+let noteText = "";
 
 const refreshGoal = async (): Promise<void> => {
   if (!goalNote) return;
@@ -61,6 +65,24 @@ host.onReady((ctx) => {
 
   const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
   const detail = mountText(slot(), { text: "" });
+  const projectsNote = mountText(slot(), { text: "No project is open." });
+  function paintProjects(): void {
+    projectsNote.update({ text: projectsLine(knownProjects, projectDirectory) });
+  }
+  host.onDirectory((directory) => {
+    projectDirectory = directory;
+    paintProjects();
+  });
+  void host.onProjects((snapshot) => {
+    if (snapshot.state !== "ready") return;
+    knownProjects = snapshot.projects;
+    paintProjects();
+  }).catch(() => undefined);
+  void host.listProjects().then((snapshot) => {
+    if (snapshot.state !== "ready") return;
+    knownProjects = snapshot.projects;
+    paintProjects();
+  }).catch(() => undefined);
   goalNote = mountText(slot(), { text: "What is the goal? What are they working with?" });
   const goalField = mountTextField(slot(), {
     label: "Goal",
@@ -295,6 +317,14 @@ host.onReady((ctx) => {
   async function ask(): Promise<void> {
     const text = question.trim();
     if (!text) return;
+    const other = otherProject(text, knownProjects, projectDirectory);
+    if (other) {
+      replyText = switchLine(other);
+      reply.update({ text: replyText });
+      openBtn.update({ disabled: false });
+      chatBtn.update({ disabled: false });
+      return;
+    }
     const local = localReply(text);
     if (local) {
       replyText = local;
@@ -312,7 +342,7 @@ host.onReady((ctx) => {
         const found = await host.serviceRequest({
           method: "GET",
           path: "/knowledge/search",
-          query: { q: text.slice(0, 200) },
+          query: { q: text.slice(0, 200), d: projectDirectory ?? "" },
         });
         const parsed = JSON.parse(found.body) as { hits?: Array<{ source: string; text: string }> };
         hits = (parsed.hits ?? []).map((hit) => `${hit.source}: ${hit.text}`).join("\n").slice(0, 4000);
@@ -339,6 +369,63 @@ host.onReady((ctx) => {
       askBtn.update({ loading: false });
     }
   }
+
+  const noteField = mountTextField(slot(), {
+    label: "Note",
+    value: noteText,
+    multiline: true,
+    rows: 2,
+    helper: "The agent saves notes and plans with the Project knowledge tool.",
+    onChange: (value) => {
+      noteText = value;
+      noteField.update({ value: noteText });
+    },
+  });
+  const noteLine = mountText(slot(), { text: "" });
+  mountButton(slot(), {
+    label: "Put note in chat",
+    variant: "outline",
+    onClick: () => {
+      const text = noteText.trim() || draftedNote;
+      if (!text) {
+        noteLine.update({ text: "Write a note first." });
+        return;
+      }
+      void host.compose({
+        text: `Save this in Project knowledge for the open project: ${text}`,
+        mode: "replace",
+      }).catch((error: unknown) => noteLine.update({ text: errorText(error) }));
+    },
+  });
+  mountButton(slot(), {
+    label: "Update plan steps in chat",
+    variant: "ghost",
+    onClick: () => {
+      void host.compose({
+        text: "Update the open plan in Project knowledge: tick the ## Steps items that are done and note what remains.",
+        mode: "replace",
+      }).catch((error: unknown) => noteLine.update({ text: errorText(error) }));
+    },
+  });
+
+  async function draftNote(): Promise<void> {
+    if (!sessionId || draftedGoal.length < 8) return;
+    const saved = await host.storage.get(goalKey).catch(() => undefined);
+    if (saved !== sessionId) return;
+    const drafted = await host.generate({
+      system: "Write one short note line for Project knowledge. Use they. No chat text.",
+      prompt: `Goal: ${draftedGoal}\nWorking with: ${workingWith}\nTurn finished. Draft the progress note.`,
+      maxOutputTokens: 120,
+    }).catch(() => null);
+    if (!drafted) return;
+    draftedNote = drafted.text.trim();
+    noteLine.update({ text: draftedNote });
+    void host.toast({ kind: "info", message: "Note drafted. Put it in chat to save it in Project knowledge." });
+  }
+  host.onSessionLifecycle((event) => {
+    if (event.phase !== "completed") return;
+    void draftNote();
+  });
 
   let lastNotice: string | null = null;
   host.onSession((session) => {

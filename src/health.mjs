@@ -39,7 +39,7 @@ export const startHealthService = ({ port, token, dataDir = "" }) => {
       return;
     }
     if (req.method === "GET" && url.pathname === "/knowledge/search") {
-      readIndex(dataDir).then((index) => {
+      readIndex(dataDir, url.searchParams.get("d") ?? "").then((index) => {
         send(200, { hits: searchChunks(index?.chunks ?? [], url.searchParams.get("q") ?? "") });
       }).catch(() => send(500, { error: "index-unreadable" }));
       return;
