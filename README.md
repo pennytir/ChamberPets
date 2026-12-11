@@ -1,6 +1,8 @@
 # ChamberPets
 
-Pet API. A pet is its own process. It is not the extension panel, not a Work Status row, and not a popover.
+One package. The panel is the editor. A host-started service owns files, the clock, avatar generation, and the floater. The floater is its own process. It is not the extension panel, not a Work Status row, and not a popover.
+
+The panel iframe cannot start the floater. Its sandbox is `allow-scripts` only, and its CSP cannot reach localhost. The panel asks the host. The host starts the service. The service answers `GET /health`.
 
 ```json
 "pet": { "face": "assets/penny.svg", "title": "Penny", "size": 72 }

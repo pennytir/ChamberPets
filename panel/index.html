@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>ChamberPets</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: var(--oc-bg, #f6f3ee); color: var(--oc-fg, #1c1917); }
+      body { font: 0.875rem/1.45 var(--oc-font, ui-sans-serif, system-ui, sans-serif); }
+      #root { box-sizing: border-box; min-height: 100%; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+      h1 { margin: 0; font-size: 1rem; font-weight: 650; }
+      p { margin: 0; color: var(--oc-muted, #57534e); }
+      #status { color: var(--oc-fg, #1c1917); }
+      button { align-self: flex-start; border: 1px solid var(--oc-border, #d6d3d1); background: var(--oc-elevated, #fff); color: inherit; border-radius: var(--oc-radius, 8px); padding: 6px 10px; font: inherit; }
+      button:disabled { opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <h1>ChamberPets</h1>
+      <p>This panel edits. The service keeps files, the clock, and the floater.</p>
+      <p id="status">Checking the service.</p>
+      <p id="detail"></p>
+      <button id="check" type="button">Check again</button>
+    </div>
+    <script src="main.js"></script>
+  </body>
+</html>

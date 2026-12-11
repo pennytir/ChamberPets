@@ -1,6 +1,6 @@
 {
   "name": "chamberpets",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -8,6 +8,34 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs"
+    "build": "esbuild panel/main.ts --bundle --format=iife --platform=browser --target=es2022 --outfile=panel/main.js",
+    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs test/extension.test.mjs"
+  },
+  "openchamber": {
+    "apiVersion": 1,
+    "engines": {
+      "openchamber": ">=2.9.0"
+    },
+    "contributes": {
+      "panel": {
+        "id": "chamberpets",
+        "name": "ChamberPets",
+        "icon": "emotion-happy",
+        "entry": "panel/index.html"
+      },
+      "page": true,
+      "capabilities": [
+        "prompt",
+        "files"
+      ],
+      "service": {
+        "entry": "service/main.js",
+        "runtime": "host"
+      }
+    }
+  },
+  "devDependencies": {
+    "@openchamber/sdk": "2.9.1",
+    "esbuild": "^0.28.2"
   }
 }
