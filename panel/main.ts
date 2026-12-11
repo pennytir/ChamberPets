@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Penelope Rose. MIT License.
 
 import { connectHost, HostRequestError } from "@openchamber/sdk";
-import { applyHostReady, mountBadge, mountButton, mountSelect, mountText, mountTextField } from "@openchamber/sdk/ui";
+import { applyHostReady, mountBadge, mountButton, mountSelect, mountTabs, mountText, mountTextField } from "@openchamber/sdk/ui";
 import { contextLine, contextNotice } from "../src/context.mjs";
 import { MCP_MARKETS, SKILLS_SH_URL, docUrl, docPathFor, localReply, mcpSearchLine, shouldCheckDocs, skillSearchLine } from "../src/guide.mjs";
 import { goalKey, goalPrompt, shouldAskGoal } from "../src/goal.mjs";
@@ -49,10 +49,34 @@ let traits = "";
 let water = "off";
 let focus = "off";
 
+const pages: Record<string, HTMLElement> = {};
+let currentPage: HTMLElement | null = null;
+let rowEl: HTMLElement | null = null;
+
+const page = (): HTMLElement => {
+  if (!currentPage) throw new Error("no page");
+  return currentPage;
+};
+
+const go = (id: string): void => {
+  currentPage = pages[id] ?? null;
+  rowEl = null;
+};
+
 const slot = (): HTMLElement => {
+  rowEl = null;
   const node = document.createElement("div");
-  root.append(node);
+  page().append(node);
   return node;
+};
+
+const btn = (props: Parameters<typeof mountButton>[1]): ReturnType<typeof mountButton> => {
+  if (!rowEl) {
+    rowEl = document.createElement("div");
+    rowEl.className = "cp-row";
+    page().append(rowEl);
+  }
+  return mountButton(rowEl, props);
 };
 
 const errorText = (error: unknown): string => (
@@ -80,6 +104,39 @@ host.onReady((ctx) => {
   header.append(heading, subheading);
   root.append(header);
 
+  const topCard = document.createElement("div");
+  topCard.className = "cp-card";
+  root.append(topCard);
+
+  const tabsHost = document.createElement("div");
+  root.append(tabsHost);
+  const tabOrder = ["pet", "face", "chat", "goal", "notes", "share"];
+  for (const id of tabOrder) {
+    const node = document.createElement("div");
+    node.hidden = id !== "pet";
+    root.append(node);
+    pages[id] = node;
+  }
+  let activeTab = "pet";
+  const tabs = mountTabs(tabsHost, {
+    items: [
+      { id: "pet", label: "Pet" },
+      { id: "face", label: "Face" },
+      { id: "chat", label: "Chat" },
+      { id: "goal", label: "Goal" },
+      { id: "notes", label: "Notes" },
+      { id: "share", label: "Share" },
+    ],
+    activeId: activeTab,
+    onChange: (next) => {
+      activeTab = next;
+      tabs.update({ activeId: activeTab });
+      for (const id of tabOrder) pages[id].hidden = id !== activeTab;
+    },
+  });
+  pages.top = topCard;
+  go("top");
+
   const badge = mountBadge(slot(), { label: "Checking the service.", tone: "neutral" });
   const detail = mountText(slot(), { text: "" });
   const projectsNote = mountText(slot(), { text: "No project is open." });
@@ -100,6 +157,7 @@ host.onReady((ctx) => {
     knownProjects = snapshot.projects;
     paintProjects();
   }).catch(() => undefined);
+  go("goal");
   goalNote = mountText(slot(), { text: "What is the goal? What are they working with?" });
   const goalField = mountTextField(slot(), {
     label: "Goal",
@@ -118,7 +176,7 @@ host.onReady((ctx) => {
     },
   });
   const draftLine = mountText(slot(), { text: "" });
-  mountButton(slot(), {
+  btn({
     label: "Draft goal",
     onClick: () => {
       const prompt = goalPrompt(goalText, workingWith);
@@ -136,7 +194,7 @@ host.onReady((ctx) => {
       }).catch((error: unknown) => draftLine.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Confirm and send",
     variant: "default",
     onClick: () => {
@@ -150,11 +208,11 @@ host.onReady((ctx) => {
       }).catch((error: unknown) => draftLine.update({ text: errorText(error) }));
     },
   });
-  mountText(slot(), { text: "This panel edits. The service keeps files, the clock, and the floater." });
-
   void refreshGoal();
-  const checkBtn = mountButton(slot(), { label: "Check again", variant: "ghost", onClick: () => { void check(); } });
+  go("top");
+  const checkBtn = btn({ label: "Check again", variant: "ghost", onClick: () => { void check(); } });
 
+  go("pet");
   const kindSelect = mountSelect(slot(), {
     label: "Kind",
     value: kind,
@@ -168,7 +226,8 @@ host.onReady((ctx) => {
     },
   });
   mountText(slot(), { text: "A mate is a person. A pet is an animal. They, never it." });
-  mountText(slot(), { text: "Face: mates use DiceBear Python. Animals use animatar-cli. Generated once, then cached with its license." });
+  go("face");
+  mountText(slot(), { text: "Mates use DiceBear Python. Animals use animatar-cli. Generated once, cached with its license." });
   const styleField = mountTextField(slot(), {
     label: "Face style",
     value: avatarStyle,
@@ -186,7 +245,7 @@ host.onReady((ctx) => {
       seedField.update({ value: avatarSeed });
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Generate face",
     onClick: () => {
       void (async () => {
@@ -203,7 +262,7 @@ host.onReady((ctx) => {
       })().catch((error: unknown) => detail.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Show floater",
     variant: "outline",
     onClick: () => {
@@ -219,7 +278,7 @@ host.onReady((ctx) => {
         .catch((error: unknown) => detail.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Hide floater",
     variant: "ghost",
     onClick: () => {
@@ -228,7 +287,8 @@ host.onReady((ctx) => {
         .catch((error: unknown) => detail.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  go("share");
+  btn({
     label: "Export pet JSON",
     variant: "ghost",
     onClick: () => {
@@ -255,7 +315,7 @@ host.onReady((ctx) => {
       importField.update({ value: importText });
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Import pet",
     variant: "outline",
     onClick: () => {
@@ -281,6 +341,7 @@ host.onReady((ctx) => {
     },
   });
 
+  go("pet");
   const nameField = mountTextField(slot(), {
     label: "Name",
     value: name,
@@ -337,9 +398,9 @@ host.onReady((ctx) => {
     },
   });
   const cardLine = mountText(slot(), { text: "" });
-  const saveBtn = mountButton(slot(), { label: "Save defaults", onClick: () => { void saveDefaults(); } });
-  mountButton(slot(), { label: "Retake, keep reminders", variant: "outline", onClick: () => { void retakeTo(false); } });
-  mountButton(slot(), { label: "Retake, wipe reminders", variant: "destructive", onClick: () => { void retakeTo(true); } });
+  const saveBtn = btn({ label: "Save defaults", onClick: () => { void saveDefaults(); } });
+  btn({ label: "Retake, keep reminders", variant: "outline", onClick: () => { void retakeTo(false); } });
+  btn({ label: "Retake, wipe reminders", variant: "destructive", onClick: () => { void retakeTo(true); } });
 
   const readFields = () => templateCard({
     kind,
@@ -415,6 +476,7 @@ host.onReady((ctx) => {
     showCard(`template: ${next.summary}`);
   }
 
+  go("chat");
   let question = "";
   let replyText = "";
   const askField = mountTextField(slot(), {
@@ -429,31 +491,31 @@ host.onReady((ctx) => {
     },
   });
   const reply = mountText(slot(), { text: "" });
-  const askBtn = mountButton(slot(), { label: "Ask", onClick: () => { void ask(); } });
-  const openBtn = mountButton(slot(), {
+  const askBtn = btn({ label: "Ask", onClick: () => { void ask(); } });
+  const openBtn = btn({
     label: "Open the doc",
     variant: "outline",
     disabled: true,
     onClick: () => { void host.openUrl(docUrl(docPathFor(question))); },
   });
-  const chatBtn = mountButton(slot(), {
+  const chatBtn = btn({
     label: "Put the step in chat",
     variant: "ghost",
     disabled: true,
     onClick: () => { void host.compose({ text: replyText, mode: "replace" }); },
   });
   let speakingNow = false;
-  mountButton(slot(), {
+  btn({
     label: "Find a skill on skills.sh",
     variant: "ghost",
     onClick: () => { void host.openUrl(SKILLS_SH_URL); },
   });
-  mountButton(slot(), {
+  btn({
     label: "Find an MCP server",
     variant: "ghost",
     onClick: () => { void host.openUrl(MCP_MARKETS[0].url); },
   });
-  const speakBtn = mountButton(slot(), {
+  const speakBtn = btn({
     label: "Speak reply",
     variant: "outline",
     onClick: () => {
@@ -552,6 +614,7 @@ host.onReady((ctx) => {
     }
   }
 
+  go("notes");
   const noteField = mountTextField(slot(), {
     label: "Note",
     value: noteText,
@@ -564,7 +627,7 @@ host.onReady((ctx) => {
     },
   });
   const noteLine = mountText(slot(), { text: "" });
-  mountButton(slot(), {
+  btn({
     label: "Put note in chat",
     variant: "outline",
     onClick: () => {
@@ -579,7 +642,7 @@ host.onReady((ctx) => {
       }).catch((error: unknown) => noteLine.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Update plan steps in chat",
     variant: "ghost",
     onClick: () => {
@@ -620,7 +683,8 @@ host.onReady((ctx) => {
     void host.toast({ kind: notice === "red" ? "error" : "info", message: line });
   });
 
-  mountButton(slot(), {
+  go("chat");
+  btn({
     label: "Ask for other avenues",
     variant: "outline",
     onClick: () => {
@@ -638,7 +702,8 @@ host.onReady((ctx) => {
       })().catch((error: unknown) => detail.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  go("notes");
+  btn({
     label: "Refresh knowledge",
     variant: "outline",
     onClick: () => {
@@ -654,7 +719,7 @@ host.onReady((ctx) => {
         .catch((error: unknown) => detail.update({ text: errorText(error) }));
     },
   });
-  mountButton(slot(), {
+  btn({
     label: "Open walkthrough",
     variant: "ghost",
     onClick: () => {
