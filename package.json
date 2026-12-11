@@ -1,12 +1,12 @@
 {
   "name": "chamberpets",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --test test/budget.test.mjs"
+    "test": "node --expose-gc --test test/api.test.mjs test/budget.test.mjs"
   }
 }

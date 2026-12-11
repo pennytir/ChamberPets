@@ -1,9 +1,11 @@
 export const PET_SIZE_MIN = 48;
 export const PET_SIZE_MAX = 72;
 export const PET_SIZE_DEFAULT = 72;
+export const PET_TITLE_MAX = 60;
 export const PET_EDGE_INSET = 16;
 export const PET_BOTTOM_CLEARANCE = 96;
 export const PET_DRAG_THRESHOLD = 4;
+export const PET_RAM_MAX = 8 * 1024 * 1024;
 
 export type PetSpec = {
   face: string;
@@ -15,6 +17,8 @@ export type PetOrigin = { x: number; y: number };
 
 export type PetMood = "idle" | "thinking";
 
+const FACE = /^(?:[a-zA-Z0-9][a-zA-Z0-9._/-]*)\.(?:svg|png)$/i;
+
 export const clampPetSize = (size: number): number => {
   if (!Number.isFinite(size)) return PET_SIZE_DEFAULT;
   const rounded = Math.round(size);
@@ -24,6 +28,25 @@ export const clampPetSize = (size: number): number => {
 };
 
 export const petMood = (busy: boolean): PetMood => (busy ? "thinking" : "idle");
+
+export const readPetContribution = (value: unknown): PetSpec | null => {
+  if (!value || typeof value !== "object") return null;
+  const record = value as { face?: unknown; title?: unknown; size?: unknown };
+  if (typeof record.face !== "string" || !FACE.test(record.face) || record.face.includes("..")) return null;
+  const spec: PetSpec = { face: record.face };
+  if (record.title !== undefined) {
+    if (typeof record.title !== "string") return null;
+    const title = record.title.trim();
+    if (title.length < 1 || title.length > PET_TITLE_MAX) return null;
+    spec.title = title;
+  }
+  if (record.size !== undefined) {
+    if (typeof record.size !== "number" || !Number.isInteger(record.size)) return null;
+    if (record.size < PET_SIZE_MIN || record.size > PET_SIZE_MAX) return null;
+    spec.size = record.size;
+  }
+  return spec;
+};
 
 export const clampPetOrigin = (
   origin: PetOrigin,
@@ -52,3 +75,10 @@ export const defaultPetOrigin = (
   origin.y = height - size - PET_BOTTOM_CLEARANCE - index * (size + 8);
   return clampPetOrigin(origin, width, height, size);
 };
+
+export type PetLayer = {
+  pets: readonly PetSpec[];
+  panelOpen: boolean;
+};
+
+export const visiblePets = (layer: PetLayer): readonly PetSpec[] => layer.pets;
