@@ -22,6 +22,14 @@ test("context beats a bare agent mention", async () => {
   assert.equal(guide.path, "/context/");
 });
 
+test("a workflow question comes from the workflows page", async () => {
+  const guide = await readGuide("when should I use a workflow to review every changed file", async (url) => {
+    assert.equal(url, "https://docs.openchamber.dev/workflows/");
+    return { ok: true, text: async () => "many similar pieces, or a job that repeats" };
+  });
+  assert.equal(guide.path, "/workflows/");
+});
+
 test("mcp still comes from the mcp page", async () => {
   const guide = await readGuide("add an mcp server for the agent", async (url) => {
     assert.equal(url, "https://docs.openchamber.dev/mcp/");
